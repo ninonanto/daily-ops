@@ -313,6 +313,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
     <button type="button" data-v="inputs" data-need="inputs" hidden><i class="ti ti-file-invoice"></i>Bills &amp; expenses</button>
     <button type="button" data-v="acct" data-need="acct" hidden><i class="ti ti-calculator"></i>Accounting</button>
     <button type="button" data-v="import" data-need="import" hidden><i class="ti ti-file-import"></i>Import sales</button>
+    <button type="button" data-v="audlog" data-need="admin" hidden><i class="ti ti-history"></i>Audit log</button>
     <button type="button" data-v="admin" data-need="admin" hidden><i class="ti ti-settings"></i>Users &amp; settings</button>
   </nav>
   </div>
@@ -406,6 +407,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 
   <!-- ============ LOG VIEWS (built by script) ============ -->
   <section id="v-stctl" hidden></section>
+  <section id="v-audlog" hidden></section>
   <section id="v-faults" hidden></section>
   <section id="v-cmp" hidden>
     <nav class="sub" id="cpSub">
@@ -432,8 +434,9 @@ body.printing #printArea { display: block; padding: 0 8mm; }
       <button type="button" data-sub="expov" aria-selected="true"><i class="ti ti-chart-pie"></i> Expense overview</button>
       <button type="button" data-sub="bills"><i class="ti ti-bolt"></i> Electricity bills</button>
       <button type="button" data-sub="expenses"><i class="ti ti-wallet"></i> Operating expenses</button>
+      <button type="button" data-sub="benefits" data-need-staff hidden><i class="ti ti-gift"></i> Staff extra benefits</button>
     </nav>
-    <section id="v-expov"></section><section id="v-bills" hidden></section><section id="v-expenses" hidden></section>
+    <section id="v-expov"></section><section id="v-bills" hidden></section><section id="v-expenses" hidden></section><section id="v-benefits" hidden></section>
   </section>
 
   <section id="v-acct" hidden>
@@ -1395,8 +1398,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (kind === "invoices") return { head: ["Invoice no.", "Type", "Invoice date", "Due date", "Bill to (company)", "Stations", "Period", "Subtotal", "VAT", "Total (KHR)", "Issued by"], row: function (r) {
       var nm = function (v) { return '<span class="num">' + n0(v) + "</span>"; };
       return [esc(r.id), esc(r.docType), fDate(r.date), fDate(r.due), esc(r.company), esc(r.stations), fDate(r.from) + " – " + fDate(r.to), nm(r.amount), nm(r.vat), "<b>" + nm(r.total) + "</b>", esc(r.createdBy)]; } };
-    if (kind === "staffot") return { head: ["ID", "Month", "Staff", "Station", "OT hours", "Holiday days", "Pay (USD)"], row: function (r) {
-      var m = staffById(r.staff), v = m ? otPay(m, r) : null; return [esc(r.id), esc(r.month), esc(m ? m.name : r.staff), esc(stName(r.station)), '<span class="num">' + n1(+r.ot || 0) + "</span>", '<span class="num">' + n1(+r.hol || 0) + "</span>", '<span class="num">' + (v ? n0(v.ot + v.hol) : "—") + "</span>"]; } };
+    if (kind === "staffot") return { head: ["ID", "Month", "Staff", "Station", "OT hours", "Holiday days", "Bonus / other", "Total (USD)"], row: function (r) {
+      var m = staffById(r.staff), v = m ? otPay(m, r) : null; return [esc(r.id), esc(r.month), esc(m ? m.name : r.staff), esc(stName(r.station)), '<span class="num">' + n1(+r.ot || 0) + "</span>", '<span class="num">' + n1(+r.hol || 0) + "</span>", '<span class="num">' + n0(+r.bonus || 0) + "</span>", '<span class="num">' + (v ? n0(v.ot + v.hol + v.bonus) : "—") + "</span>"]; } };
     if (kind === "staffchg") return { head: ["ID", "Effective", "Staff", "Change", "Details", "Station", "Approved by"], row: function (r) {
       var m = staffById(r.staff); return [esc(r.id), fDate(r.effective), esc(m ? m.name : r.staff), esc(r.type), chgDetail(r, m), esc(stName(r.station)), esc(r.approvedBy || "")]; } };
     if (kind === "staff") return { head: ["ID", "Name", "Hired at", "Now at", "Position now", "Salary now (USD)", "Start", "Status"], row: function (r) {
@@ -1607,7 +1610,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   function afterDataChange() {
     updateCounts();
-    if (S.view === "dash") renderDash(); else if (S.view === "stctl") renderStCtl(); else if (S.view === "inputs") { if ((S.sub || "expov") === "expov") renderExpOv(); else renderList(S.sub); } else if (S.view === "kpi" && S.kpSub === "targets") renderList("targets"); else if (S.view === "complaints") renderList(S.cpSub || "complaints"); else if (S.view === "acct") { var as = S.acSub || "acinv"; if (KINDS[as]) renderList(as); else showAcSub(as); } else if (KINDS[S.view]) renderList(S.view);
+    if (S.view === "dash") renderDash(); else if (S.view === "stctl") renderStCtl(); else if (S.view === "inputs") { if ((S.sub || "expov") === "expov") renderExpOv(); else if (S.sub === "benefits") renderBenefits(); else renderList(S.sub); } else if (S.view === "kpi" && S.kpSub === "targets") renderList("targets"); else if (S.view === "complaints") renderList(S.cpSub || "complaints"); else if (S.view === "acct") { var as = S.acSub || "acinv"; if (KINDS[as]) renderList(as); else showAcSub(as); } else if (KINDS[S.view]) renderList(S.view);
     else if (S.view === "audit") { if (AU.editing) drawFindings(); else renderAuditList(); }
     else if (S.view === "kpi" && S.lastKpi && S.kpSub !== "targets") drawKpi();
   }
@@ -1899,12 +1902,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     intro: "Monthly operating expenses per station other than electricity (salaries, rent, internet, repairs…). They reduce the operating margin on the Station KPI tab. One row per station, month and category is enough.",
     fields: [
       { k: "station", l: "Station", t: "station", req: 1 }, { k: "month", l: "Month", t: "month", req: 1 },
-      { k: "category", l: "Category", t: "select", opts: function () { return S.cfg.expCats; }, req: 1, hint: "Base salaries are counted automatically from Station control (Staff payroll). Use “Staff salaries” only for extras: overtime, bonus, NSSF, allowances." },
+      { k: "category", l: "Category", t: "select", opts: function () { return S.cfg.expCats; }, req: 1, hint: "Staff pay is not entered here: base salaries come from Station control, and overtime, public holidays and bonuses from the Staff extra benefits sub-tab." },
       { k: "amount", l: "Amount (USD)", t: "num", req: 1 }, { k: "vendor", l: "Vendor / payee", t: "text" }, { k: "ref", l: "Reference", t: "text", hint: "Invoice or voucher no." },
       { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
-  var PAYROLL = "Staff payroll", PAY_OT = "Staff overtime", PAY_HOL = "Public holiday pay";   // worked out from Station staff records, not typed in
-  var PAY_CATS = [[PAYROLL, 3], [PAY_OT, 4], [PAY_HOL, 5]];
+  var PAYROLL = "Staff payroll", BENEFITS = "Staff extra benefits";   // base salary from Station control; overtime, public holidays and bonuses from Bills & expenses
+  var PAY_CATS = [[PAYROLL, 3], [BENEFITS, 4]];
   KINDS.station = { label: "Station", plural: "Stations", list: "stations", noVoid: 1, noMeta: 1,
     intro: "The station master list (Stations tab in the Google Sheet). Chargers, connectors and rated power are worked out from the charger and gun counts. Stations are never deleted \u2014 set Active to No when one closes.",
     fields: [
@@ -1943,11 +1946,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "review", l: "Review result", t: "select", when: isT(null, "Performance review"), opts: function () { return ["Exceeds expectations", "Meets expectations", "Needs improvement", "Unsatisfactory"]; } },
       { k: "reason", l: "Reason", t: "text", w: 2, hint: "e.g. Annual review, Promotion, Disciplinary, Resigned, Contract ended" }, { k: "approvedBy", l: "Approved by", t: "text" }, { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
-  KINDS.staffot = { label: "Overtime / holiday entry", plural: "Overtime & public holidays", list: "staffot", dateField: "month", group: "staff",
-    intro: "One line per staff member, month and station. OT hour = salary in force at the end of the month \u00f7 standard hours per month (100%). Each public holiday worked adds a flat amount on top of salary. Rates come from Settings (group Payroll) or the defaults: 208 hours, OT 100%, $5 per holiday.",
+  KINDS.staffot = { label: "Staff extra benefit", plural: "Staff extra benefits", list: "staffot", dateField: "month", group: "staff",
+    intro: "One line per staff member, month and station: overtime hours, public holidays worked and any bonus or other benefit. OT hour = salary in force at the end of the month \u00f7 208 hours (paid at 100%); each public holiday worked = $5 on top of salary; bonus / other = the USD amount. Rates come from Settings (group Payroll) or these defaults.",
     fields: [
       { k: "month", l: "Month", t: "month", req: 1 }, { k: "staff", l: "Staff member", t: "staffSel", req: 1, w: 2 }, { k: "station", l: "Station", t: "station", req: 1 },
-      { k: "ot", l: "OT hours", t: "num" }, { k: "hol", l: "Public holiday days worked", t: "num" }, { k: "notes", l: "Notes", t: "long", w: 3 }
+      { k: "ot", l: "OT hours", t: "num" }, { k: "hol", l: "Public holiday days worked", t: "num" }, { k: "bonus", l: "Bonus / other (USD)", t: "num" }, { k: "notes", l: "Notes", t: "long", w: 3, hint: "What the bonus / other benefit is for" }
     ] };
   KINDS.targets = { label: "Sales target", plural: "Monthly sales targets", list: "targets", dateField: "from", group: "kpi",
     intro: "Revenue target per station per month (USD), used by KPI C2 \u201cRevenue vs target\u201d. One row can cover a range of months; leave \u201cTo month\u201d empty to keep it going. Months with no row here use the station\u2019s default target in the Stations tab (column Q). Rows for the same station can\u2019t overlap.",
@@ -2623,10 +2626,61 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function showSub(sub) {
     S.sub = sub;
     document.querySelectorAll("#inSub [data-sub]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-sub") === sub ? "true" : "false"); });
-    ["expov", "bills", "expenses"].forEach(function (x) { $("v-" + x).hidden = x !== sub; });
-    if (sub === "expov") renderExpOv(); else buildListView(sub);
+    if (sub === "benefits" && !can("staff")) sub = "expov";
+    S.sub = sub;
+    document.querySelectorAll("#inSub [data-need-staff]").forEach(function (b) { b.hidden = !can("staff"); });
+    document.querySelectorAll("#inSub [data-sub]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-sub") === sub ? "true" : "false"); });
+    ["expov", "bills", "expenses", "benefits"].forEach(function (x) { $("v-" + x).hidden = x !== sub; });
+    if (sub === "expov") renderExpOv(); else if (sub === "benefits") renderBenefits(); else buildListView(sub);
   }
 
+  /* ---------- Audit log (admins): every create / change / void / import / sign-in, newest first ---------- */
+  var AL = { rows: null, total: 0, more: false, q: "", user: "", tab: "", act: "", from: "", to: "", busy: false };
+  function renderAudLog() {
+    var el = $("v-audlog");
+    el.innerHTML = '<div class="section-title"><h2><i class="ti ti-history"></i> Audit log</h2><div class="inrow noprint"><button class="btn ghost" type="button" id="alRefresh"><i class="ti ti-refresh"></i> Reload</button><button class="btn ghost" type="button" id="alCsv">Download CSV</button></div></div>' +
+      '<p class="muted" style="margin-top:0">Every change made through the website — who, when, which record and what changed (before → after). Read-only; kept in the Audit_Log tab of the Google Sheet.</p>' +
+      '<div class="panel tools noprint"><label class="f grow"><span>Search</span><input type="search" id="alQ" placeholder="Record ID, field, value…"></label>' +
+      '<label class="f"><span>User</span><select id="alUser"></select></label><label class="f"><span>Tab</span><select id="alTab"></select></label><label class="f"><span>Action</span><select id="alAct"></select></label>' +
+      '<label class="f"><span>From</span><input type="date" id="alFrom"></label><label class="f"><span>To</span><input type="date" id="alTo"></label></div>' +
+      '<div id="alInfo" class="small muted" style="margin:10px 0 6px"></div><div class="tbl-wrap" id="alT"></div><div class="inrow" style="justify-content:center;margin-top:10px"><button class="btn ghost" type="button" id="alMore" hidden>Load older entries</button></div>';
+    var bind = function (id, k) { var e = $(id); e.value = AL[k]; e.oninput = e.onchange = function () { AL[k] = this.value; drawAudLog(); }; };
+    $("alRefresh").onclick = function () { AL.rows = null; loadAudLog(false); };
+    $("alMore").onclick = function () { loadAudLog(true); };
+    $("alCsv").onclick = function () {
+      var r = audFiltered(), csv = [["Time", "User", "Role", "Action", "Tab", "Record ID", "Details"]].concat(r).map(function (x) { return x.map(function (v) { v = String(v == null ? "" : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n");
+      var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "Audit_log_" + today() + ".csv"; a.click();
+    };
+    if (!AL.rows) loadAudLog(false); else { fillAudFilters(); ["alQ:q", "alUser:user", "alTab:tab", "alAct:act", "alFrom:from", "alTo:to"].forEach(function (p) { p = p.split(":"); bind(p[0], p[1]); }); drawAudLog(); }
+  }
+  function loadAudLog(older) {
+    if (AL.busy) return; AL.busy = true; if (!older) { $("alT").innerHTML = '<p class="muted">Loading…</p>'; }
+    api({ action: "auditLog", limit: 1000, before: older && AL.rows ? AL.rows.length : 0 }).then(function (j) {
+      AL.busy = false; AL.rows = older && AL.rows ? AL.rows.concat(j.rows) : j.rows; AL.total = j.total; AL.more = j.more;
+      if (S.view === "audlog") renderAudLog();
+    }).catch(function (e) { AL.busy = false; handleError(e, "Loading the audit log"); });
+  }
+  function fillAudFilters() {
+    var uniq = function (i) { var o = {}; (AL.rows || []).forEach(function (r) { if (r[i]) o[r[i]] = 1; }); return Object.keys(o).sort(); };
+    var opt = function (id, list, all) { $(id).innerHTML = '<option value="">' + all + "</option>" + list.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v) + "</option>"; }).join(""); };
+    opt("alUser", uniq(1), "All users"); opt("alTab", uniq(4), "All tabs"); opt("alAct", uniq(3), "All actions");
+  }
+  function audFiltered() {
+    var q = AL.q.toLowerCase();
+    return (AL.rows || []).filter(function (r) {
+      var d = String(r[0]).slice(0, 10);
+      return (!AL.user || r[1] === AL.user) && (!AL.tab || r[4] === AL.tab) && (!AL.act || r[3] === AL.act) && (!AL.from || d >= AL.from) && (!AL.to || d <= AL.to) && (!q || r.join(" ").toLowerCase().indexOf(q) >= 0);
+    });
+  }
+  function drawAudLog() {
+    var r = audFiltered(), shown = r.slice(0, 500);
+    var chip = function (a) { a = String(a); var c = /void|delete|reject|fail/i.test(a) ? "bad" : /create|add|import/i.test(a) ? "ok" : /update|edit|change|restore/i.test(a) ? "warn" : ""; return '<span class="chip ' + c + '">' + esc(a) + "</span>"; };
+    $("alInfo").textContent = (AL.rows ? AL.rows.length : 0) + " of " + AL.total + " entries loaded (newest first) · " + r.length + " match" + (r.length === 1 ? "" : "es") + (r.length > 500 ? " · showing the first 500 — narrow the filters or download the CSV" : "");
+    $("alT").innerHTML = shown.length ? '<table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Tab</th><th>Record</th><th>Details</th></tr></thead><tbody>' +
+      shown.map(function (x) { return '<tr><td style="white-space:nowrap">' + esc(x[0].slice(0, 16)) + "</td><td>" + esc(x[1]) + '<div class="small muted">' + esc(x[2]) + "</div></td><td>" + chip(x[3]) + "</td><td>" + esc(x[4]) + '</td><td style="white-space:nowrap">' + esc(x[5]) + '</td><td><div class="desc small">' + esc(x[6]).replace(/ \| /g, "<br>") + "</div></td></tr>"; }).join("") + "</tbody></table>"
+      : '<p class="muted">No entries match.</p>';
+    $("alMore").hidden = !AL.more;
+  }
   /* ---------- Station control: everything about one station on one page ---------- */
   var SC = { id: "", q: "" };
   function staffById(id) { return (S.data.staff || []).filter(function (m) { return m.id === id; })[0]; }
@@ -2652,7 +2706,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function otPay(m, t) {
     var me = monthEnd(t.month + "-01"), x = staffState(m, me), sal = x.left ? staffState(m, x.left.effective).salary : x.salary, P = S.cfg.pay;
     sal = +sal || 0; var hr = sal / P.hours;
-    return { sal: sal, hr: hr, ot: (+t.ot || 0) * P.ot * hr, hol: (+t.hol || 0) * P.hol };
+    return { sal: sal, hr: hr, ot: (+t.ot || 0) * P.ot * hr, hol: (+t.hol || 0) * P.hol, bonus: +t.bonus || 0 };
   }
   function payOf(x) { if (x.status === "Left" || x.status === "Not started" || x.salary === "") return 0; if (x.susp) return x.susp.paid === "Yes" ? x.salary : x.susp.paid === "Half" ? x.salary / 2 : 0; return x.salary; }
   function chgDetail(c, m) {
@@ -2673,11 +2727,23 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (m < 1) return daysBetween(from, to) + " days"; var y = Math.floor(m / 12), mm = m % 12;
     return (y ? y + " yr" + (y > 1 ? "s" : "") + " " : "") + (mm ? mm + " mo" : "").trim();
   }
-  function refreshPayroll() { return api({ action: "payroll" }).then(function (j) { S.data.payroll = j.payroll; KS.mcache = {}; if (S.view === "stctl") drawStCtl(); else afterDataChange(); }).catch(function () { if (S.view === "stctl") drawStCtl(); }); }
-  /* monthly overtime & public-holiday entry for everyone who worked at a station that month */
+  function refreshPayroll() { return api({ action: "payroll" }).then(function (j) { S.data.payroll = j.payroll; KS.mcache = {}; if (S.view === "stctl") drawStCtl(); else afterDataChange(); }).catch(function () { if (S.view === "stctl") drawStCtl(); else afterDataChange(); }); }
+  /* Bills & expenses → Staff extra benefits: monthly overtime, public holidays worked and bonuses, per station */
+  function renderBenefits() {
+    var el = $("v-benefits");
+    if (!SC.bnSt || !S.cfg.stById[SC.bnSt]) SC.bnSt = SC.id && S.cfg.stById[SC.id] ? SC.id : (S.data.stations[0] || {}).id;
+    if (!SC.otMonth) SC.otMonth = monthAdd(today().slice(0, 8) + "01", -1).slice(0, 7);
+    el.innerHTML = '<div class="section-title"><h2><i class="ti ti-gift"></i> Staff extra benefits</h2></div>' +
+      '<p class="muted" style="margin-top:0">Overtime, public holidays worked and bonuses / other benefits, entered each month for every person who worked at the station. Base salaries are not entered here — they come from the staff records in Station control.</p>' +
+      '<div class="panel tools noprint"><label class="f"><span>Station</span><select id="bnSt">' + stationOptions(false) + '</select></label><label class="f"><span>Month</span><input type="month" id="otMonth" value="' + esc(SC.otMonth) + '"></label></div>' +
+      '<div id="scOt" class="panel" style="margin-top:12px"></div>';
+    $("bnSt").value = SC.bnSt;
+    $("bnSt").onchange = function () { SC.bnSt = this.value; drawOtGrid(SC.bnSt); };
+    $("otMonth").onchange = function () { if (this.value) { SC.otMonth = this.value; drawOtGrid(SC.bnSt); } };
+    drawOtGrid(SC.bnSt);
+  }
   function drawOtGrid(sid) {
     var box = $("scOt"); if (!box) return;
-    if (!SC.otMonth) SC.otMonth = monthAdd(today().slice(0, 8) + "01", -1).slice(0, 7);
     var mo = SC.otMonth, m0 = mo + "-01", me = monthEnd(m0), P = S.cfg.pay, edit = canEdit("staff");
     var people = (S.data.staff || []).filter(function (m) {
       if (!active(m) || m.start > me) return false;
@@ -2685,37 +2751,36 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       return (S.data.staffot || []).some(function (t) { return active(t) && t.staff === m.id && t.month === mo && t.station === sid; });
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var cur = function (m) { return (S.data.staffot || []).filter(function (t) { return active(t) && t.staff === m.id && t.month === mo && t.station === sid; })[0]; };
-    var inp = function (k, v, id) { return '<input type="number" min="0" step="0.5" data-ot="' + k + '" data-sid="' + id + '" value="' + (v === undefined || v === "" || +v === 0 ? "" : esc(String(v))) + '" style="width:80px;text-align:right"' + (edit ? "" : " disabled") + ">"; };
-    box.innerHTML = '<div class="section-title" style="margin:0 0 8px"><h3 style="margin:0">Overtime &amp; public holidays — ' + esc(stName(sid)) + '</h3><div class="inrow"><label class="f" style="margin:0"><input type="month" id="otMonth" value="' + esc(mo) + '"></label></div></div>' +
-      '<p class="small muted" style="margin:0 0 8px">OT hour = salary ÷ ' + P.hours + " h" + (P.ot !== 1 ? " × " + P.ot : "") + " (paid at " + Math.round(P.ot * 100) + "%). Public holiday worked = $" + n0(P.hol) + " per day on top of salary. Salary = the rate in force at the end of the month.</p>" +
-      (people.length ? '<div class="tbl-wrap"><table><thead><tr><th>Staff</th><th class="num">Salary</th><th class="num">Hourly rate</th><th class="num">OT hours</th><th class="num">Holiday days</th><th class="num">OT pay</th><th class="num">Holiday pay</th><th class="num">Extra pay</th></tr></thead><tbody id="otBody">' +
-        people.map(function (m) { var t = cur(m) || {}; return '<tr data-row="' + esc(m.id) + '"><td><b>' + esc(m.name) + '</b></td><td class="num" data-sal></td><td class="num" data-hr></td><td class="num">' + inp("ot", t.ot, m.id) + '</td><td class="num">' + inp("hol", t.hol, m.id) + '</td><td class="num" data-c="ot"></td><td class="num" data-c="hol"></td><td class="num" data-c="tot"></td></tr>'; }).join("") +
-        '</tbody><tfoot><tr class="total"><td colspan="5"><b>Total</b></td><td class="num" data-t="ot"></td><td class="num" data-t="hol"></td><td class="num" data-t="tot"></td></tr></tfoot></table></div>' +
+    var inp = function (k, v, step, w) { return '<input type="number" min="0" step="' + step + '" data-ot="' + k + '" value="' + (v === undefined || v === "" || +v === 0 ? "" : esc(String(v))) + '" style="width:' + w + 'px;text-align:right"' + (edit ? "" : " disabled") + ">"; };
+    box.innerHTML = '<h3 style="margin:0 0 6px">' + esc(stName(sid)) + " — " + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "</h3>" +
+      '<p class="small muted" style="margin:0 0 8px">OT hour = salary ÷ ' + P.hours + " h" + (P.ot !== 1 ? " × " + P.ot : "") + " (paid at " + Math.round(P.ot * 100) + "%). Public holiday worked = $" + n0(P.hol) + " per day on top of salary. Salary = the rate in force at the end of the month. Bonus / other = the amount paid, in USD.</p>" +
+      (people.length ? '<div class="tbl-wrap"><table><thead><tr><th>Staff</th><th class="num">Salary</th><th class="num">Hourly rate</th><th class="num">OT hours</th><th class="num">Holiday days</th><th class="num">Bonus / other (USD)</th><th>Note</th><th class="num">OT pay</th><th class="num">Holiday pay</th><th class="num">Total extra</th></tr></thead><tbody id="otBody">' +
+        people.map(function (m) { var t = cur(m) || {}; return '<tr data-row="' + esc(m.id) + '"><td><b>' + esc(m.name) + '</b><div class="small muted">' + esc(staffState(m, me).position || "") + '</div></td><td class="num" data-sal></td><td class="num" data-hr></td><td class="num">' + inp("ot", t.ot, "0.5", 72) + '</td><td class="num">' + inp("hol", t.hol, "1", 64) + '</td><td class="num">' + inp("bonus", t.bonus, "0.01", 90) + '</td><td><input data-ot="notes" value="' + esc(t.notes || "") + '" maxlength="200" placeholder="e.g. Khmer New Year bonus" style="min-width:160px"' + (edit ? "" : " disabled") + '></td><td class="num" data-c="ot"></td><td class="num" data-c="hol"></td><td class="num" data-c="tot"></td></tr>'; }).join("") +
+        '</tbody><tfoot><tr class="total"><td colspan="5"><b>Total</b></td><td class="num" data-t="bonus"></td><td></td><td class="num" data-t="ot"></td><td class="num" data-t="hol"></td><td class="num" data-t="tot"></td></tr></tfoot></table></div>' +
         (edit ? '<div class="inrow" style="justify-content:flex-end;margin-top:8px"><span class="small muted" id="otMsg"></span><button class="btn" type="button" id="otSave">Save ' + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "</button></div>" : "")
-        : '<p class="muted">Nobody worked at this station in ' + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + ".</p>");
+        : '<p class="muted">Nobody worked at this station in ' + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + ". Staff are added in Station control.</p>");
     var calcRows = function () {
-      var T = { ot: 0, hol: 0 };
+      var T = { ot: 0, hol: 0, bonus: 0 };
       box.querySelectorAll("[data-row]").forEach(function (tr) {
         var m = staffById(tr.getAttribute("data-row")), g = function (k) { return tr.querySelector('[data-ot="' + k + '"]').value; };
-        var v = otPay(m, { month: mo, ot: g("ot"), hol: g("hol") });
+        var v = otPay(m, { month: mo, ot: g("ot"), hol: g("hol"), bonus: g("bonus") });
         tr.querySelector("[data-sal]").textContent = "$" + n0(v.sal); tr.querySelector("[data-hr]").textContent = "$" + v.hr.toFixed(2);
         tr.querySelector('[data-c="ot"]').textContent = v.ot ? "$" + v.ot.toFixed(2) : "—"; tr.querySelector('[data-c="hol"]').textContent = v.hol ? "$" + v.hol.toFixed(2) : "—";
-        tr.querySelector('[data-c="tot"]').innerHTML = v.ot + v.hol ? "<b>$" + (v.ot + v.hol).toFixed(2) + "</b>" : "—"; T.ot += v.ot; T.hol += v.hol;
+        var tot = v.ot + v.hol + v.bonus; tr.querySelector('[data-c="tot"]').innerHTML = tot ? "<b>$" + tot.toFixed(2) + "</b>" : "—"; T.ot += v.ot; T.hol += v.hol; T.bonus += v.bonus;
       });
       var ft = function (k, v) { var e = box.querySelector('[data-t="' + k + '"]'); if (e) e.innerHTML = "<b>$" + v.toFixed(2) + "</b>"; };
-      ft("ot", T.ot); ft("hol", T.hol); ft("tot", T.ot + T.hol);
+      ft("ot", T.ot); ft("hol", T.hol); ft("bonus", T.bonus); ft("tot", T.ot + T.hol + T.bonus);
     };
     calcRows();
     box.querySelectorAll("[data-ot]").forEach(function (i) { i.oninput = calcRows; });
-    $("otMonth").onchange = function () { if (this.value) { SC.otMonth = this.value; drawOtGrid(sid); } };
     if ($("otSave")) $("otSave").onclick = function () {
       var jobs = [];
       box.querySelectorAll("[data-row]").forEach(function (tr) {
         var mid = tr.getAttribute("data-row"), t = (S.data.staffot || []).filter(function (x) { return active(x) && x.staff === mid && x.month === mo && x.station === sid; })[0];
         var g = function (k) { var v = tr.querySelector('[data-ot="' + k + '"]').value; return v === "" ? "" : String(+v); };
-        var rec = { month: mo, staff: mid, station: sid, ot: g("ot"), hol: g("hol"), notes: t ? t.notes : "" };
-        if (t) { if (String(t.ot) === rec.ot && String(t.hol) === rec.hol) return; rec.id = t.id; rec.updated = t.updated; }
-        else if (!rec.ot && !rec.hol) return;
+        var rec = { month: mo, staff: mid, station: sid, ot: g("ot"), hol: g("hol"), bonus: g("bonus"), notes: tr.querySelector('[data-ot="notes"]').value.trim() };
+        if (t) { if (String(t.ot) === rec.ot && String(t.hol) === rec.hol && String(t.bonus) === rec.bonus && String(t.notes || "") === rec.notes) return; rec.id = t.id; rec.updated = t.updated; }
+        else if (!rec.ot && !rec.hol && !rec.bonus) return;
         jobs.push(rec);
       });
       if (!jobs.length) { $("otMsg").textContent = "Nothing changed."; return; }
@@ -2724,7 +2789,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         if (i >= jobs.length) { setSync("ok", "Saved " + timeNow()); return refreshPayroll(); }
         return api({ action: "save", kind: "staffot", record: jobs[i++] }).then(function (j) { upsertLocal("staffot", j.record); return next(); });
       };
-      next().catch(function (e) { $("otSave").disabled = false; $("otMsg").textContent = String(e.message || e); setSync("err", "Save failed " + timeNow()); });
+      next().catch(function (e) { $("otSave").disabled = false; $("otMsg").textContent = errText(e); setSync("err", "Save failed " + timeNow()); });
     };
   }
   function renderStCtl() {
@@ -2801,12 +2866,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         return o;
       };
       staffHtml = '<div class="panel" style="margin-top:14px"><div class="section-title" style="margin:0"><h3 style="margin:0"><i class="ti ti-users"></i> Staff</h3><div class="inrow noprint">' +
-        '<button class="btn ghost" type="button" id="scOtBtn"><i class="ti ti-clock-plus"></i> Overtime &amp; holidays</button>' +
         (canEdit("staff") ? '<button class="btn" type="button" id="scAddStaff">+ Add staff</button>' : "") + "</div></div>" +
-        '<div id="scOt" class="panel" style="margin:10px 0;background:var(--bg)"' + (SC.ot ? "" : " hidden") + "></div>" +
         '<div class="kpis" style="margin:10px 0">' + kpi("Staff on site", n0(here.length - susp), (susp ? susp + " suspended · " : "") + (former.length ? former.length + " former" : "no former staff"), null, "", "") +
-        kpi("Monthly payroll (today\u2019s rates)", "$" + n0(pay), (function () { var pm = monthAdd(td.slice(0, 8) + "01", -1).slice(0, 7), c = (S.data.payroll || []).filter(function (p) { return p[0] === pm && p[1] === s.id; })[0];
-          return (c ? MON[+pm.slice(5) - 1] + " cost $" + n0(c[2]) + (c[4] || c[5] ? " incl. $" + n0(c[4] + c[5]) + " OT/holiday" : "") : "") + (susp ? (c ? " · " : "") + "unpaid suspension not counted" : ""); })(), null, "", "") +
+        kpi("Monthly base payroll (today\u2019s rates)", "$" + n0(pay), (function () { var pm = monthAdd(td.slice(0, 8) + "01", -1).slice(0, 7), c = (S.data.payroll || []).filter(function (p) { return p[0] === pm && p[1] === s.id; })[0];
+          return (c ? MON[+pm.slice(5) - 1] + " cost $" + n0(c[2]) + (c[4] ? " incl. $" + n0(c[4]) + " extra benefits" : "") : "") + (susp ? (c ? " · " : "") + "unpaid suspension not counted" : ""); })(), null, "", "") +
         kpi("Reviews overdue", n0(due), soon ? soon + " due in 30 days" : "none due in 30 days", null, "lower", due ? "r" : soon ? "a" : "g") + "</div>" +
         (rowsNow.length ? '<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Position</th><th>Shift</th><th class="num">Salary (USD)</th><th>Started</th><th>At this station</th><th>Last review</th><th>Next review</th><th>Status</th>' + (canEdit("staff") ? '<th class="noprint"></th>' : "") + "</tr></thead><tbody>" +
           rowsNow.map(function (r) { var m = r.m, x = r.x, d = reviewDue(m, x), ov = d && d <= td, sn = d && !ov && d <= addDays(td, 30);
@@ -2842,7 +2905,6 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       ev.stopPropagation(); var m = staffById(b.getAttribute("data-chg"));
       openRecord("staffchg", null); var f = $("formRec"); f.elements.staff.value = m.id; f.elements.effective.value = today(); f.elements.type.value = "Salary revision"; refreshDynamic();
     }; });
-    if ($("scOtBtn")) { $("scOtBtn").onclick = function () { SC.ot = !SC.ot; $("scOt").hidden = !SC.ot; if (SC.ot) drawOtGrid(s.id); }; if (SC.ot) drawOtGrid(s.id); }
     if ($("scAddStaff")) $("scAddStaff").onclick = function () { openRecord("staff", null); var f = $("formRec"); if (f.elements.station) f.elements.station.value = s.id; };
     var m0 = today().slice(0, 8) + "01", td2 = today(), id = s.id, p0 = monthAdd(m0, -1), p1 = addDays(m0, -1);
     ensureSales(p0, td2).then(function () {
@@ -2911,7 +2973,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (EO.elec) (S.data.bills || []).forEach(function (r) { if (active(r) && set[r.station] && r.month >= from && r.month <= to) add("Electricity", r.month, +r.amount || 0); });
     if (EO.pay) (S.data.payroll || []).forEach(function (p) { if (set[p[1]] && p[0] >= from && p[0] <= to) PAY_CATS.forEach(function (pc) { if (p[pc[1]]) add(pc[0], p[0], p[pc[1]]); }); });
     (S.data.expenses || []).forEach(function (r) { if (active(r) && set[r.station] && r.month >= from && r.month <= to) add(r.category || "Other", r.month, +r.amount || 0); });
-    var order = ["Electricity", PAYROLL, PAY_OT, PAY_HOL].concat(S.cfg.expCats);
+    var order = ["Electricity", PAYROLL, BENEFITS].concat(S.cfg.expCats);
     types.sort(function (a, b) { var i = order.indexOf(a), j = order.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
     var tot = {}; types.forEach(function (t) { tot[t] = months.reduce(function (x, m) { return x + (by[t][m] || 0); }, 0); });
     var grand = types.reduce(function (x, t) { return x + tot[t]; }, 0);
@@ -3247,7 +3309,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       '<label class="f"><span>Period</span><select id="kpiKey">' + opts.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + "</option>"; }).join("") + "</select></label>" +
       '<label class="f"><span>Stations</span><select id="kpiSt"><option value="*">All stations</option><option value="type:VET-owned">VET-owned stations</option><option value="type:Franchised (PNP)">Franchised (PNP) stations</option><option value="type:HSP">Host-site (HSP) stations</option>' + S.data.stations.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.id + " · " + s.short) + "</option>"; }).join("") + "</select></label>" +
       '<p class="small muted grow" style="margin:0 0 6px">13 KPIs in 4 areas, with the targets, weights and RAG points of the VET-ENERGY Station KPI workbook. A KPI with no data is left out and the weights are re-shared. Operating margin is shown for information and is <b>not weighted</b>.</p></div>' +
-      '<div id="kpiNote"></div><div class="kpis" id="kpiTiles" style="margin-top:12px"></div>' + kpiChartsHtml() +
+      '<div id="kpiNote"></div>' +
+      '<div class="group-label" style="margin-top:14px"><i class="ti ti-gauge"></i>Performance</div><div class="kpis" id="kpiTiles"></div>' +
+      '<div class="group-label" style="margin-top:14px"><i class="ti ti-coin"></i>Money</div><div class="kpis" id="kpiMoney"></div>' +
+      '<div class="kc-grid" style="margin-top:14px"><div class="panel"><h3>Station expenses — incl. power loss (USD)</h3><div class="chart-box" style="height:300px"><canvas id="kcExp"></canvas></div><p class="small muted" id="kcExpNote" style="margin:6px 0 0"></p></div>' +
+      '<div class="panel"><h3>Power loss by station</h3><div class="tbl-wrap" id="kcLoss"></div></div></div>' + kpiChartsHtml() +
       '<div class="panel" style="margin-top:16px"><div class="section-title"><h3 style="margin:0">Scorecard by station</h3><span class="small muted">Select a station for the detail</span></div><div class="tbl-wrap" id="kpiTable"></div></div>' +
       '<div class="panel accent" style="margin-top:16px" id="kpiDetail" hidden></div>' +
       '<details class="panel" style="margin-top:16px"><summary>KPI definitions, targets and weights</summary><div class="tbl-wrap" id="kpiDefsT" style="margin-top:8px"></div></details>';
@@ -3269,15 +3335,47 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var cnt = { G: 0, A: 0, R: 0 }; scored.forEach(function (x) { cnt[x.band]++; });
     var avg = scored.length ? sum(scored, function (x) { return x.overall; }) / scored.length : NaN;
     var auds = K.rows.filter(function (x) { return x.audit; });
+    // network uptime: downtime hours over charger hours of the stations scored on A1
+    var capH = 0, downH = 0; K.rows.forEach(function (x) { if (kNum(x.v.A1)) return; var st = S.cfg.stById[x.id] || {}, c = (st.chargers || 0) * (st.hrs || 24) * x.active; capH += c; downH += Math.min(x.downHrs, c); });
+    var upt = capH ? 1 - downH / capH : NaN;
+    // energy loss and its cost: stations with a full set of bills (C4)
+    var lossK = 0, billK = 0, lossUsd = 0;
+    K.rows.forEach(function (x) { x.lossUsd = 0; x.lossKwh = 0; if (kNum(x.v.C4)) return; billK += x.billKwh; x.lossKwh = x.billKwh - (x.kwh + x.nsKwh); lossK += x.lossKwh; if (x.v.C4 > 0) { x.lossUsd = x.elecUsd * x.v.C4; lossUsd += x.lossUsd; } });
+    var eLoss = billK ? lossK / billK : NaN, c4 = K.defs.filter(function (d) { return d.id === "C4"; })[0];
+    var lossCls = kNum(eLoss) || !c4 ? "plain" : eLoss <= c4.green ? "g" : eLoss <= c4.amber ? "a" : "r";
+    var a1 = K.defs.filter(function (d) { return d.id === "A1"; })[0], upCls = kNum(upt) || !a1 ? "plain" : upt >= a1.green ? "g" : upt >= a1.amber ? "a" : "r";
+    var audAvg = auds.length ? sum(auds, function (x) { return x.audit.score; }) / auds.length : NaN, q1 = K.defs.filter(function (d) { return d.id === "Q1"; })[0];
     $("kpiTiles").innerHTML = [
       kpi("Stations scored", n0(scored.length) + " / " + K.rows.length, cnt.G + " green · " + cnt.A + " amber · " + cnt.R + " red", null, "", "plain"),
       kpi("Average overall score", n1(avg), "simple average of scored stations", null, "", bandOf(avg) === "N" ? "" : bandOf(avg).toLowerCase()),
-      kpi("Revenue (USD)", n0(K.net.revUsd), "system + non-system · KHR ÷ " + n0(S.cfg.khrUsd), null, "", "plain"),
-      kpi("Electricity (USD)", n0(K.net.elecUsd), "billed where a bill exists, else system costing price", null, "", "plain"),
-      kpi("Other operating expenses (USD)", n0(K.net.opexUsd), "from Operating expenses", null, "", "plain"),
-      kpi("Operating margin", pct(K.net.margin), "info only — not weighted", null, "", kNum(K.net.margin) ? "" : K.net.margin >= 0.2 ? "g" : K.net.margin >= 0 ? "a" : "r"),
-      kpi("Latest audit score (avg.)", auds.length ? pct(sum(auds, function (x) { return x.audit.score; }) / auds.length) : "—", auds.length + " stations with an audit", null, "", "plain")
+      kpi("Charger uptime", pct(upt), n0(downH) + " downtime hrs of " + n0(capH) + " charger hrs", null, "", upCls),
+      kpi("Audit score (avg.)", pct(audAvg), auds.length + " station" + (auds.length === 1 ? "" : "s") + " with an audit", null, "", kNum(audAvg) || !q1 ? "plain" : audAvg >= q1.green ? "g" : audAvg >= q1.amber ? "a" : "r"),
+      kpi("Energy loss", pct(eLoss), kNum(eLoss) ? "needs a full set of electricity bills" : n0(lossK) + " kWh lost of " + n0(billK) + " billed", null, "lower", lossCls)
     ].join("");
+    var totExp = K.net.elecUsd + K.net.opexUsd, profit = K.net.revUsd - totExp;
+    $("kpiMoney").innerHTML = [
+      kpi("Revenue (USD)", n0(K.net.revUsd), "system + non-system · KHR ÷ " + n0(S.cfg.khrUsd), null, "", "plain"),
+      kpi("Electricity (USD)", n0(K.net.elecUsd), lossUsd ? "of which power loss $" + n0(lossUsd) : "billed where a bill exists, else system costing price", null, "", "plain"),
+      kpi("Power loss (USD)", lossUsd ? n0(lossUsd) : "—", kNum(eLoss) ? "waits for full electricity bills" : pct(eLoss) + " of billed kWh, at the billed rate", null, "lower", lossUsd ? lossCls : "plain"),
+      kpi("Staff & other expenses (USD)", n0(K.net.opexUsd), "payroll, extra benefits + Operating expenses", null, "", "plain"),
+      kpi("Total operating expenses (USD)", n0(totExp), K.net.revUsd ? pct(totExp / K.net.revUsd) + " of revenue" : "", null, "", "plain"),
+      kpi("Net profit (USD)", (profit < 0 ? "−" : "") + n0(Math.abs(profit)), "revenue − all operating expenses", null, "", profit >= 0 ? "g" : "r"),
+      kpi("Operating margin", pct(K.net.margin), "info only — not weighted", null, "", kNum(K.net.margin) ? "" : K.net.margin >= 0.2 ? "g" : K.net.margin >= 0 ? "a" : "r")
+    ].join("");
+    // expense doughnut: electricity split into energy delivered and power loss, then every other expense type
+    var parts = {}, addp = function (k, v) { if (v > 0) parts[k] = (parts[k] || 0) + v; };
+    K.rows.forEach(function (x) { addp("Electricity — energy delivered", x.elecUsd - x.lossUsd); addp("Power loss", x.lossUsd); Object.keys(x.opex || {}).forEach(function (c) { addp(c, x.opex[c]); }); });
+    var order = ["Electricity — energy delivered", "Power loss", PAYROLL, BENEFITS].concat(S.cfg.expCats);
+    var keys = Object.keys(parts).sort(function (a, b) { var i = order.indexOf(a), j = order.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+    var css2 = getComputedStyle(document.documentElement), PAL2 = [css2.getPropertyValue("--accent").trim(), css2.getPropertyValue("--crit").trim(), "#c08a1e", "#6b5ca5", "#7a9e3f", "#3b82a0", "#94a3b8", "#b5568f", "#4f6d7a", "#d97706", "#0f766e"];
+    S.kcharts = S.kcharts || {};
+    if (window.Chart && $("kcExp")) S.kcharts.kcExp = calloutDonut("kcExp", S.kcharts.kcExp, keys, keys.map(function (k) { return parts[k]; }), keys.map(function (k, i) { return PAL2[i % PAL2.length]; }), "USD");
+    $("kcExpNote").textContent = keys.length ? "Power loss = the electricity bill × energy-loss % for stations with a full set of bills; it is a part of the electricity cost, shown separately so it can be watched." : "No expenses recorded for this period.";
+    var lr = K.rows.filter(function (x) { return !kNum(x.v.C4); }).sort(function (a, b) { return b.lossUsd - a.lossUsd || b.v.C4 - a.v.C4; });
+    $("kcLoss").innerHTML = lr.length ? '<table><thead><tr><th>Station</th><th class="num">Billed kWh</th><th class="num">Delivered kWh</th><th class="num">Lost kWh</th><th>Loss %</th><th class="num">Loss (USD)</th></tr></thead><tbody>' +
+      lr.map(function (x) { return "<tr><td>" + esc(x.id + " · " + x.name) + '</td><td class="num">' + n0(x.billKwh) + '</td><td class="num">' + n0(x.kwh + x.nsKwh) + '</td><td class="num">' + n0(x.lossKwh) + '</td><td class="rag ' + (x.rag.C4 || "") + '">' + pct(x.v.C4) + '</td><td class="num">' + (x.lossUsd ? n0(x.lossUsd) : "—") + "</td></tr>"; }).join("") +
+      '<tr class="total"><td><b>Total</b></td><td class="num"><b>' + n0(billK) + '</b></td><td class="num"><b>' + n0(billK - lossK) + '</b></td><td class="num"><b>' + n0(lossK) + "</b></td><td><b>" + pct(eLoss) + '</b></td><td class="num"><b>' + n0(lossUsd) + "</b></td></tr></tbody></table>"
+      : '<p class="muted">Energy loss needs a full set of electricity bills for the period' + (K.complete ? "" : " and a complete period") + ". Franchised (PNP) stations are exempt.</p>";
     var D = K.defs, areas = Object.keys(S.cfg.kpiArea);
     var h = '<table><thead><tr><th rowspan="2">Station</th><th rowspan="2">Type</th><th rowspan="2" class="num">Active days</th>';
     areas.forEach(function (a) { var n = D.filter(function (d) { return d.area === a; }).length; if (n) h += '<th colspan="' + n + '" style="text-align:center">' + esc(a) + "</th>"; });
@@ -4438,10 +4536,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function show(v) {
     S.view = v;
     document.querySelectorAll("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-v") === v ? "true" : "false"); });
-    ["dash", "stctl", "faults", "cmp", "incidents", "nonsys", "caps", "kpiw", "audit", "inputs", "acct", "import", "admin"].forEach(function (x) { $("v-" + x).hidden = x !== (v === "complaints" ? "cmp" : v === "kpi" ? "kpiw" : v); });
+    ["dash", "stctl", "faults", "cmp", "incidents", "nonsys", "caps", "kpiw", "audit", "inputs", "acct", "import", "audlog", "admin"].forEach(function (x) { $("v-" + x).hidden = x !== (v === "complaints" ? "cmp" : v === "kpi" ? "kpiw" : v); });
     if (!S.data) return;
     if (v === "dash") renderDash();
     else if (v === "stctl") renderStCtl();
+    else if (v === "audlog") renderAudLog();
     else if (v === "inputs") showSub(S.sub || "expov");
     else if (v === "complaints") showCpSub(S.cpSub || "complaints");
     else if (v === "acct") showAcSub(S.acSub || "acinv");
