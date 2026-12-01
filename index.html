@@ -259,6 +259,8 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 .sc-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; cursor: pointer; font: inherit; color: inherit; }
 .sc-item:hover { background: var(--bg); } .sc-item[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
 .sc-item small { opacity: .7; }
+.sc-seg { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; flex-wrap: wrap; } .sc-seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer; color: inherit; }
+.sc-seg button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .sc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .sc-head h2 { margin: 0 0 4px; } .sc-sub { color: var(--muted); font-size: 13px; }
 .sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; margin-top: 14px; }
@@ -1442,7 +1444,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("recErr").textContent = "";
     var html = "";
     K.fields.forEach(function (f) {
-      var v = rec ? rec[f.k] : (f.def === "user" ? S.user : f.t === "dt" && f.req && f.now ? nowStr() : "");
+      var v = rec ? (f.get ? f.get(rec) : rec[f.k]) : (f.def === "user" ? S.user : f.t === "dt" && f.req && f.now ? nowStr() : "");
       if (v === undefined || v === null) v = "";
       var cls = "f" + (f.req ? " req" : "") + (f.w === 3 ? " w3" : f.w === 2 ? " w2" : "");
       var input;
@@ -1469,16 +1471,17 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("recFields").innerHTML = html;
     var form = $("formRec");
     form.querySelectorAll("[data-mall]").forEach(function (a) { a.addEventListener("change", function () { a.closest(".multi").querySelectorAll("input[value]").forEach(function (x) { x.checked = a.checked; }); }); });
-    K.fields.forEach(function (f) { if ((f.t === "station" || f.t === "stationOpt" || f.t === "select" || f.t === "custSel") && rec) form.elements[f.k].value = rec[f.k] || ""; });
+    K.fields.forEach(function (f) { if ((f.t === "station" || f.t === "stationOpt" || f.t === "select" || f.t === "custSel") && rec) form.elements[f.k].value = (f.get ? f.get(rec) : rec[f.k]) || ""; });
+    if (!rec && kind === "station") { form.elements.active.value = "Y"; form.elements.hrs.value = 24; }
     if (!rec && kind === "nonsys") { form.elements.custType.value = S.cfg.custTypes[0] || ""; form.elements.chgStatus.value = "Succeeded"; }
     if (!rec && kind === "incidents") { form.elements.damage.value = "No"; form.elements.impact.value = "None"; }
     if (!rec && kind === "caps") { form.elements.capStatus.value = "Open"; form.elements.raised.value = today(); }
     if (!rec && kind === "csat") form.elements.date.value = today();
     var info = "";
-    if (rec) info = "Created " + fDT(rec.created) + " by " + esc(rec.createdBy || "—") + " · last changed " + fDT(rec.updated) + " by " + esc(rec.updatedBy || "—") + (active(rec) ? "" : ' · <b class="down">VOID</b>');
+    if (rec && !K.noMeta) info = "Created " + fDT(rec.created) + " by " + esc(rec.createdBy || "—") + " · last changed " + fDT(rec.updated) + " by " + esc(rec.updatedBy || "—") + (active(rec) ? "" : ' · <b class="down">VOID</b>');
     $("recInfo").innerHTML = info;
     var left = "";
-    if (rec && S.role === "admin") left = active(rec) ? '<button class="btn danger" type="button" data-void>Void…</button>' : '<button class="btn ghost" type="button" data-restore>Restore</button>';
+    if (rec && S.role === "admin" && !K.noVoid) left = active(rec) ? '<button class="btn danger" type="button" data-void>Void…</button>' : '<button class="btn ghost" type="button" data-restore>Restore</button>';
     if (rec && active(rec)) {
       if (kind === "faults" && !rec.end) left += '<button class="btn ghost" type="button" data-quick="end">Back in service now</button>';
       if (kind === "complaints" && !rec.resolved) left += '<button class="btn ghost" type="button" data-quick="resolved">Resolved now</button>';
@@ -1489,7 +1492,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("recLeft").innerHTML = left;
     if ($("recStaffChg")) $("recStaffChg").onclick = function () { $("dlgRec").close(); openRecord("staffchg", null); var f = $("formRec"); f.elements.staff.value = rec.id; f.elements.effective.value = today(); refreshDynamic(); };
     if ($("recInvDl")) $("recInvDl").onclick = function () { $("dlgRec").close(); reprintInvoice(rec); };
-    var ro = !!K.noSave || !canEdit(KIND_AREA[kind]);
+    var ro = !!K.noSave || (kind === "station" ? S.role !== "admin" : !canEdit(KIND_AREA[kind]));
     $("recSave").disabled = !!(rec && !active(rec) && S.role !== "admin") || ro;
     $("recSave").hidden = ro;
     refreshDynamic();
@@ -1500,6 +1503,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var form = $("formRec"), kind = ED.kind, now = Date.now();
     var gv = function (k) { var e = form.elements[k]; return e ? String(e.value || "") : ""; };
     (KINDS[kind].fields || []).forEach(function (f) { if (!f.when) return; var l = form.querySelector('[data-fk="' + f.k + '"]'); if (l) l.hidden = !f.when(gv); });
+    var eb = form.querySelector('[data-info="_eq"] .hint');
+    if (eb) { var nn = function (k) { return +gv(k) || 0; }, ch = nn("c120") + nn("c180") + nn("c240") + nn("c320"), kw = 120 * nn("c120") + 180 * nn("c180") + 240 * nn("c240") + 320 * nn("c320"), kv = nn("kva"), ld = kv ? kw / (kv * 0.9) : 0;
+      eb.innerHTML = "<b>" + ch + "</b> charger" + (ch === 1 ? "" : "s") + " · <b>" + n0(kw) + " kW</b> rated · <b>" + (nn("ccs") + nn("gbt")) + "</b> connectors" + (kv ? " · load on transformer <b" + (ld > 1 ? ' style="color:var(--crit)"' : "") + ">" + Math.round(ld * 100) + "%</b>" + (ld > 1 ? " — exceeds the transformer" : "") : ""); }
     var nb = form.querySelector('[data-info="_now"] .hint');
     if (nb) { var mm = staffById(gv("staff")), ef = gv("effective") || today();
       if (mm) { var xs = staffState(mm, addDays(ef, -1) < mm.start ? mm.start : addDays(ef, -1));
@@ -1562,6 +1568,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     } catch (msg) { $("recErr").textContent = msg; return; }
     if (ED.rec) { r.id = ED.rec.id; r.updated = ED.rec.updated; }
     $("recSave").disabled = true; $("recErr").textContent = "Saving…";
+    if (ED.kind === "station") {
+      setSync("busy", "Saving…");
+      api({ action: "saveStation", station: r }).then(function (j) {
+        $("dlgRec").close(); notice("Station " + esc(j.id) + " saved. Reloading…", "ok"); SC.id = j.id;
+        return loadAll();
+      }).catch(function (e) { $("recSave").disabled = false; if (e && e.code === "signed_out") { $("dlgRec").close(); handleError(e); return; } $("recErr").textContent = errText(e); setSync("err", "Save failed " + timeNow()); });
+      return;
+    }
     setSync("busy", "Saving…");
     api({ action: "save", kind: ED.kind, record: r }).then(function (j) {
       upsertLocal(ED.kind, j.record); if (ED.kind === "prices") salesChanged();
@@ -1891,6 +1905,20 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     ] };
   var PAYROLL = "Staff payroll", PAY_OT = "Staff overtime", PAY_HOL = "Public holiday pay";   // worked out from Station staff records, not typed in
   var PAY_CATS = [[PAYROLL, 3], [PAY_OT, 4], [PAY_HOL, 5]];
+  KINDS.station = { label: "Station", plural: "Stations", list: "stations", noVoid: 1, noMeta: 1,
+    intro: "The station master list (Stations tab in the Google Sheet). Chargers, connectors and rated power are worked out from the charger and gun counts. Stations are never deleted \u2014 set Active to No when one closes.",
+    fields: [
+      { k: "name", l: "Station name", t: "text", req: 1, w: 2, hint: "Exactly as it appears in the sale report export, so sales import to this station" },
+      { k: "short", l: "Short name", t: "text", req: 1, hint: "Used in tables and charts" },
+      { k: "type", l: "Type", t: "select", req: 1, opts: function () { var o = ["VET", "PNP", "VET HSP"]; S.data.stations.forEach(function (x) { if (x.type && o.indexOf(x.type) < 0) o.push(x.type); }); return o; } },
+      { k: "province", l: "Province / City", t: "text" }, { k: "nr", l: "National road (NR)", t: "text", hint: "e.g. NR5 \u2014 at a junction list both: NR5, NR6A" }, { k: "opened", l: "Opened", t: "date" },
+      { k: "c120", l: "120 kW chargers", t: "num" }, { k: "c180", l: "180 kW chargers", t: "num" }, { k: "c240", l: "240 kW chargers", t: "num" }, { k: "c320", l: "320 kW chargers", t: "num" },
+      { k: "ccs", l: "CCS2 guns", t: "num" }, { k: "gbt", l: "GB/T guns", t: "num" }, { k: "kva", l: "Transformer (kVA)", t: "num" },
+      { k: "_eq", l: "", t: "info", w: 3 },
+      { k: "hrs", l: "Operating hrs/day", t: "num" }, { k: "target", l: "Monthly revenue target (USD)", t: "num", hint: "Default for months without a Sales target line" },
+      { k: "active", l: "Active (Y / N)", t: "select", req: 1, opts: function () { return ["Y", "N"]; }, get: function (r) { return r.active ? "Y" : "N"; }, hint: "N = closed; kept in history and reports" },
+      { k: "notes", l: "Notes", t: "long", w: 3 }
+    ] };
   var STAFF_POS = ["Station supervisor", "Station attendant", "Technician", "Cashier", "Security guard", "Cleaner", "Other"];
   var CHG_TYPES = ["Salary revision", "Transfer", "Position change", "Suspension", "Performance review", "Leaving"];
   KINDS.staff = { label: "Staff member", plural: "Station staff", list: "staff", dateField: "start", group: "staff",
@@ -2702,15 +2730,21 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function renderStCtl() {
     var el = $("v-stctl"), list = S.data.stations.slice();
     if (!SC.id || !S.cfg.stById[SC.id]) SC.id = list.length ? list[0].id : "";
-    var groups = [["VET-owned", "VET-owned"], ["Franchised (PNP)", "Franchised (PNP)"], ["HSP", "Host-site (HSP)"]];
-    var q = SC.q.toLowerCase();
+    var q = SC.q.toLowerCase(), byRoad = SC.group === "nr";
+    var nrsOf = function (s) { return s.nr ? s.nr.split(", ") : []; };
+    var groups = byRoad ? (function () { var o = []; list.forEach(function (s) { nrsOf(s).forEach(function (r) { if (o.indexOf(r) < 0) o.push(r); }); });
+        o.sort(function (a, b) { var x = parseInt(a.slice(2), 10), y = parseInt(b.slice(2), 10); return x - y || (a < b ? -1 : 1); }); return o.map(function (r) { return [r, r]; }).concat([["", "No NR set"]]); })()
+      : [["VET-owned", "VET-owned"], ["Franchised (PNP)", "Franchised (PNP)"], ["HSP", "Host-site (HSP)"]];
     var lh = groups.map(function (g) {
-      var it = list.filter(function (s) { return typeGroup(s.type) === g[0] && (!q || (s.id + " " + s.name + " " + s.short + " " + s.province).toLowerCase().indexOf(q) >= 0); });
+      var it = list.filter(function (s) { return (byRoad ? (g[0] ? nrsOf(s).indexOf(g[0]) >= 0 : !s.nr) : typeGroup(s.type) === g[0]) && (!q || (s.id + " " + s.name + " " + s.short + " " + s.province + " " + (s.nr || "")).toLowerCase().indexOf(q) >= 0); });
       if (!it.length) return "";
       return '<div class="sc-grp">' + esc(g[1]) + " · " + it.length + "</div>" + it.map(function (s) {
         return '<button type="button" class="sc-item" data-sc="' + esc(s.id) + '" aria-selected="' + (s.id === SC.id) + '"><span>' + esc(s.short) + (s.active ? "" : ' <small>(inactive)</small>') + "</span><small>" + esc(s.id) + "</small></button>"; }).join("");
     }).join("");
-    el.innerHTML = '<div class="sc-wrap"><div class="panel sc-list noprint"><input type="search" id="scQ" placeholder="Search stations…" value="' + esc(SC.q) + '">' + (lh || '<p class="muted">No match.</p>') + '</div><div id="scBody"></div></div>';
+    el.innerHTML = '<div class="sc-wrap"><div class="panel sc-list noprint">' + (S.role === "admin" ? '<button class="btn" type="button" id="scNew" style="width:100%;margin-bottom:8px">+ Add station</button>' : "") + '<input type="search" id="scQ" placeholder="Search stations…" value="' + esc(SC.q) + '">' +
+      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '">Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> National road</button></div>' + (lh || '<p class="muted">No match.</p>') + '</div><div id="scBody"></div></div>';
+    if ($("scNew")) $("scNew").onclick = function () { openRecord("station", null); };
+    el.querySelectorAll("[data-grp]").forEach(function (b) { b.onclick = function () { SC.group = b.getAttribute("data-grp"); renderStCtl(); }; });
     $("scQ").oninput = function () { SC.q = this.value; var pos = this.selectionStart; renderStCtl(); var i = $("scQ"); i.focus(); i.setSelectionRange(pos, pos); };
     el.querySelectorAll("[data-sc]").forEach(function (b) { b.onclick = function () { SC.id = b.getAttribute("data-sc"); renderStCtl(); }; });
     drawStCtl();
@@ -2724,10 +2758,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var anyPw = pw.some(function (p) { return p[1] !== ""; });
     var chList = (S.data.chargers || []).filter(function (c) { return c[0] === s.id; });
     var tg = typeGroup(s.type);
-    var head = '<div class="panel"><div class="sc-head"><div><h2>' + esc(s.name) + '</h2><div class="sc-sub">' + esc(s.id) + " · " + esc(s.short) + " · " + esc(s.province || "") + ' · <span class="chip ' + (tg === "VET-owned" ? "ok" : tg === "HSP" ? "idle" : "warn") + '">' + esc(s.type || "—") + "</span> " +
+    var head = '<div class="panel"><div class="sc-head"><div><h2>' + esc(s.name) + '</h2><div class="sc-sub">' + esc(s.id) + " · " + esc(s.short) + " · " + esc(s.province || "") + (s.nr ? " · " + s.nr.split(", ").map(function (r) { return '<span class="chip" style="background:#fff4d6;color:#7a5200;border-color:#f0d48a"><i class="ti ti-road"></i> ' + esc(r) + "</span>"; }).join(" ") : "") + ' · <span class="chip ' + (tg === "VET-owned" ? "ok" : tg === "HSP" ? "idle" : "warn") + '">' + esc(s.type || "—") + "</span> " +
       (s.active ? '<span class="chip ok">Active</span>' : '<span class="chip bad">Inactive</span>') + "</div>" +
-      '<div class="sc-sub" style="margin-top:4px">' + (s.opened ? "Opened " + fDate(s.opened) + " · " + esc(tenure(s.opened)) + " in operation" : "Opening date not set") + " · " + (s.hrs || 24) + " hrs/day</div></div>" +
-      '<div class="inrow noprint"><button class="btn ghost" type="button" id="scPrint"><i class="ti ti-printer"></i> Print profile</button></div></div>' +
+      '<div class="sc-sub" style="margin-top:4px">' + (!s.opened ? "Opening date not set" : s.opened > today() ? '<span class="chip warn">Opens ' + fDate(s.opened) + "</span> in " + daysBetween(today(), s.opened) + " days" : "Opened " + fDate(s.opened) + " · " + esc(tenure(s.opened)) + " in operation") + " · " + (s.hrs || 24) + " hrs/day</div></div>" +
+      '<div class="inrow noprint">' + (S.role === "admin" ? '<button class="btn ghost" type="button" id="scEdit"><i class="ti ti-pencil"></i> Edit station</button>' : "") + '<button class="btn ghost" type="button" id="scPrint"><i class="ti ti-printer"></i> Print profile</button></div></div>' +
       (s.notes ? '<p class="small muted" style="margin:10px 0 0"><i class="ti ti-notes"></i> ' + esc(s.notes) + "</p>" : "") + "</div>";
     var equip = '<div class="panel"><h3><i class="ti ti-bolt"></i> Equipment</h3>' +
       '<div class="small muted">Chargers by rated power</div><div class="sc-pw">' + pw.map(function (p) { var n = +p[1] || 0; return '<span class="' + (n ? "" : "zero") + '"><b>' + n + "</b><small>" + p[0] + " kW</small></span>"; }).join("") + "</div>" +
@@ -2737,7 +2771,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       (kva ? '<div style="margin-top:10px"><div class="small">Charger load on transformer <b>' + Math.round(load * 100) + '%</b> <span class="muted">(rated kW ÷ kVA × 0.9)</span></div><div class="sc-bar"><i style="width:' + Math.min(100, load * 100) + "%;" + (load > 1 ? "background:var(--crit)" : load > 0.85 ? "background:var(--warn)" : "") + '"></i></div>' +
         (load > 1 ? '<p class="small" style="color:var(--crit);margin:4px 0 0">All chargers at full power would exceed the transformer.</p>' : "") + "</div>" : "") +
       (chList.length ? '<div class="small muted" style="margin-top:12px">Charger IDs seen in sales</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">' + chList.map(function (c) { return '<span class="chip ' + (c[2] ? "" : "idle") + '">' + esc(c[1]) + "</span>"; }).join("") + "</div>" : "") +
-      (S.role === "admin" ? '<p class="small muted" style="margin:12px 0 0">Equipment is edited in the Google Sheet, Stations tab.</p>' : "") + "</div>";
+      "</div>";
     // staff
     var staffHtml = "";
     if (can("staff")) {
@@ -2803,6 +2837,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       ["Special prices in force", prices.length ? prices.length + " rule" + (prices.length > 1 ? "s" : "") : '<span class="muted">none</span>']]) + "</div>";
     body.innerHTML = head + '<div class="sc-grid">' + equip + '<div class="panel" id="scPerf"><h3><i class="ti ti-activity"></i> Performance</h3><p class="muted">Loading…</p></div>' + comm + '<div class="panel" id="scComp"><h3><i class="ti ti-shield-check"></i> Compliance &amp; open issues</h3><p class="muted">Loading…</p></div></div>' + staffHtml;
     $("scPrint").onclick = function () { window.print(); };
+    if ($("scEdit")) $("scEdit").onclick = function () { openRecord("station", s.id); };
     body.querySelectorAll("[data-chg]").forEach(function (b) { b.onclick = function (ev) {
       ev.stopPropagation(); var m = staffById(b.getAttribute("data-chg"));
       openRecord("staffchg", null); var f = $("formRec"); f.elements.staff.value = m.id; f.elements.effective.value = today(); f.elements.type.value = "Salary revision"; refreshDynamic();
