@@ -16,6 +16,7 @@
   --accent: #0b6e75; --accent-ink: #ffffff; --accent-soft: #e1f5ee; --band: #0b6e75; --band-ink: #ffffff; --lime: #c6f432; --lime-ink: #1d2a05; --tabbar: #e1f5ee;
   --ok: #2c7a4b; --ok-soft: #dff1e5; --warn: #a2620a; --warn-soft: #fbeed3; --crit: #b3362b; --crit-soft: #fae1dd; --idle: #7c8b96;
   --font-display: "IBM Plex Sans Condensed", "Arial Narrow", Arial, sans-serif;
+  --font-report: Arial, "Khmer OS Siemreap", "Khmer UI", "Noto Sans Khmer", sans-serif;
   --font-body: "IBM Plex Sans", "Noto Sans Khmer", "Khmer OS Battambang", "Segoe UI", system-ui, sans-serif;
   color-scheme: light;
 }
@@ -109,6 +110,11 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 td:first-child { white-space: nowrap; }
 th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { background: var(--accent-soft); font-weight: 600; font-size: 12px; color: var(--ink); position: sticky; top: 0; white-space: nowrap; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { background: #d3ecee; }
+th.sortable::after { content: "\2195"; opacity: .3; font-size: 10px; margin-left: 4px; }
+th.sortable[data-sort="asc"]::after { content: "\25B2"; opacity: .9; }
+th.sortable[data-sort="desc"]::after { content: "\25BC"; opacity: .9; }
 tbody tr:hover { background: var(--accent-soft); }
 tr.click { cursor: pointer; }
 tr.total td { font-weight: 600; background: var(--bg); }
@@ -173,7 +179,7 @@ td.rag.G { background: var(--ok-soft); color: var(--ok); } td.rag.A { background
 #printArea { display: none; }
 /* invoice documents */
 body.printing-iv #printArea { padding: 0; background: #fff; }
-.iv-page { width: 210mm; min-height: 296mm; box-sizing: border-box; padding: 14mm 14mm 10mm; position: relative; font-family: "Helvetica Neue", Arial, "Khmer OS Siemreap", "Khmer UI", "Noto Sans Khmer", sans-serif; font-size: 10.5px; color: #222; background: #fff; break-after: page; }
+.iv-page { width: 210mm; min-height: 296mm; box-sizing: border-box; padding: 14mm 14mm 10mm; position: relative; font-family: var(--font-report); font-size: 10.5px; color: #222; background: #fff; break-after: page; }
 .iv-page:last-child { break-after: auto; }
 .iv-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #E8580C; padding-bottom: 12px; }
 .iv-co { display: flex; gap: 14px; align-items: flex-start; } .iv-co img { width: 84px; margin-top: 4px; }
@@ -194,7 +200,7 @@ body.printing-iv #printArea { padding: 0; background: #fff; }
 .iv-foot { position: absolute; left: 0; right: 0; bottom: 9mm; text-align: center; font-size: 8.5px; color: #888; }
 
 /* dashboard print */
-body.printing-dash #printArea { padding: 0; font-size: 11px; }
+body.printing-dash #printArea { padding: 0; font-size: 11px; font-family: var(--font-report); }
 html:has(body.printing-dash), body.printing-dash, body.printing-dash #printArea { background: #fff !important; }
 .pd-frame { width: 100%; border-collapse: collapse; }
 .pd-frame > * > tr, .pd-frame > * > tr:hover { background: none !important; } .pd-frame > * > tr > td { border: 0; white-space: normal; vertical-align: top; }
@@ -222,7 +228,7 @@ body.printing-dash .group-label { margin: 6px 0 4px; break-after: avoid; }
 body.printing .wrap, body.printing .band, body.printing .tabbar { display: none !important; }
 body.printing { background: #fff; }
 body.printing #printArea { display: block; padding: 0 8mm; }
-.rep { --rep: #e96500; --rep-soft: #fde8d7; --rep-line: #f3c8a5; color: #1f1a17; font-family: "IBM Plex Sans", "Khmer OS Siemreap", "Khmer UI", "Noto Sans Khmer", "Leelawadee UI", Arial, sans-serif; font-size: 11px; max-width: 190mm; margin: 0 auto; }
+.rep { --rep: #e96500; --rep-soft: #fde8d7; --rep-line: #f3c8a5; color: #1f1a17; font-family: var(--font-report); font-size: 11px; max-width: 190mm; margin: 0 auto; }
 .rep * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .rep-head { display: grid; grid-template-columns: 34% 1fr 30%; align-items: stretch; border: 1px solid var(--rep); border-radius: 6px; overflow: hidden; }
 .rep-logo { background: #fff; display: flex; align-items: center; justify-content: center; padding: 6px 10px; } .rep-logo img { max-width: 100%; max-height: 54px; }
@@ -277,6 +283,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 .loadpill { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 9999; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.18); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .loadbar i { animation: none; left: 0; width: 100%; opacity: .6; } }
 @media print {
+  body, body * { font-family: var(--font-report) !important; }
   .loadbar, .loadpill { display: none !important; }
   .sc-wrap { display: block; } .sc-list { display: none; }
   nav.tabs, .tools, .who button, .noprint, .tabbar { display: none !important; }
@@ -562,11 +569,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   var ROLE_LABEL = { admin: "Admin", ops01: "Ops01", ops02: "Ops02" };
   function roleLabel(r) { return String(r || "").split(/\s*,\s*/).map(function (x) { return ROLE_LABEL[x] || (x.charAt(0).toUpperCase() + x.slice(1)); }).join(" + "); }
   var CAN = { entry: ["admin", "ops01", "ops02"], kpi: ["admin", "ops01"], acct: ["admin", "ops01"], admin: ["admin"] };
-  var AREAS = [["dash", "Dashboard"], ["faults", "Charger faults"], ["complaints", "Complaints"], ["incidents", "Incidents"], ["nonsys", "Non-system sales"], ["kpi", "Station KPI & targets"], ["audit", "Audits"], ["caps", "CAP list"], ["inputs", "Bills & expenses"], ["acct", "Accounting"], ["staff", "Station staff & pay"], ["import", "Import sales"]];
+  var AREAS = [["dash", "Dashboard"], ["faults", "Charger faults"], ["complaints", "Complaints"], ["incidents", "Incidents"], ["nonsys", "Non-system sales"], ["kpi", "Station KPI & targets"], ["audit", "Audits"], ["caps", "CAP list"], ["inputs", "Bills & expenses"], ["acct", "Accounting"], ["staff", "Station staff & pay"], ["stedit", "Edit station"], ["stdocs", "Station documents"], ["import", "Import sales"]];
   var VIEW_ONLY = { dash: 1, kpi: 1 };
-  var KIND_AREA = { faults: "faults", complaints: "complaints", incidents: "incidents", nonsys: "nonsys", bills: "inputs", expenses: "inputs", targets: "inputs", staff: "staff", staffchg: "staff", staffot: "staff", csat: "complaints", caps: "caps", customers: "acct", prices: "acct", recurring: "acct", otherinc: "acct", invoices: "acct" };
+  var EDIT_ONLY = { stedit: 1 };
+  var KIND_AREA = { faults: "faults", complaints: "complaints", incidents: "incidents", nonsys: "nonsys", bills: "inputs", expenses: "inputs", targets: "inputs", staff: "staff", staffchg: "staff", staffot: "staff", stdocs: "stdocs", csat: "complaints", caps: "caps", customers: "acct", prices: "acct", recurring: "acct", otherinc: "acct", invoices: "acct" };
   function lvl(area) { if (S.role === "admin") return 2; var p = S.data && S.data.perms; return p ? p[area] || 0 : 0; }
-  function can(what) { return what === "admin" ? S.role === "admin" : what === "stctl" ? lvl("dash") >= 1 || lvl("kpi") >= 1 || lvl("staff") >= 1 : lvl(what) >= 1; }
+  function can(what) { return what === "admin" ? S.role === "admin" : what === "stctl" ? lvl("dash") >= 1 || lvl("kpi") >= 1 || lvl("staff") >= 1 || lvl("stdocs") >= 1 || lvl("stedit") >= 2 : lvl(what) >= 1; }
   function canEdit(area) { return lvl(area) >= 2; }
   var $ = function (id) { return document.getElementById(id); };
   var S = { token: "", username: "", user: "", role: "", data: null, cfg: null, sales: null, view: "dash", charts: {}, stationTable: "ops", busy: false };
@@ -615,8 +623,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   function api(payload) {
     payload.token = S.token;
-    var act = String(payload.action || ""); loadBar(act, true);
-    var done = function () { loadBar(act, false); };
+    var act = String(payload.action || ""), quiet = act === "ping"; if (!quiet) loadBar(act, true);
+    var done = function () { if (!quiet) loadBar(act, false); };
     return fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" })
       .then(function (r) { if (!r.ok) throw { code: "http", detail: r.status }; return r.json(); })
       .then(function (j) { done(); if (!j || !j.ok) throw { code: (j && j.error) || "server_error", detail: j && j.detail }; return j; }, function (e) { done(); throw e; });
@@ -656,7 +664,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   function buildCfg(d) {
     var c = { thr: {}, compCats: [], partnerTypes: [], partnerHrs: 168, faultCats: [], channels: [], custTypes: [], incTypes: [], sev: [], general: {}, auditDoc: {}, auditSign: [], reportDoc: {}, invFrom: {}, dailySign: [], invTypes: {}, invStart: {},
-      expCats: [], pay: { hours: 208, ot: 1, hol: 5 }, capStatus: [], capRisk: { High: 7, Medium: 14, Low: 30 }, kpiArea: {}, kpiBand: { green: 85, amber: 70 }, kpiPoints: { G: 100, A: 60, R: 0 } };
+      expCats: [], docTypes: [], pay: { hours: 208, ot: 1, hol: 5 }, capStatus: [], capRisk: { High: 7, Medium: 14, Low: 30 }, kpiArea: {}, kpiBand: { green: 85, amber: 70 }, kpiPoints: { G: 100, A: 60, R: 0 } };
     d.settings.forEach(function (r) {
       var g = r[0], it = r[1];
       if (g === "Threshold") c.thr[it] = { dir: String(r[2]).toLowerCase(), green: +r[3], amber: +r[4], note: r[5] };
@@ -670,6 +678,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       else if (g === "IncidentSeverity") c.sev.push({ name: it, reportHrs: +r[2] || 24, closeDays: +r[3] || 30, note: r[5] });
       else if (g === "General") c.general[it] = r[2];
       else if (g === "ExpenseCategory") c.expCats.push(it);
+      else if (g === "StationDocType") c.docTypes.push(it);
       else if (g === "Payroll" && r[2] !== "" && !isNaN(+r[2])) { var pk = it.toLowerCase(), pv = +r[2];
         if (pk.indexOf("hours") >= 0) c.pay.hours = pv; else if (pk.indexOf("ot") === 0 || pk.indexOf("overtime") >= 0) c.pay.ot = pv; else if (pk.indexOf("holiday") >= 0) c.pay.hol = pv; }
 
@@ -694,6 +703,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     c.auditSign = c.auditSign.filter(function (x) { return x.role; });
     if (!c.auditSign.length) c.auditSign = [{ role: "Auditor", name: "Tun Chandara", title: "ROM" }, { role: "Verified by", name: "Seng DaraVichhay", title: "COO" }];
     if (!c.capStatus.length) c.capStatus = ["Open", "In Progress", "Closed", "Verified"];
+    if (!c.docTypes.length) c.docTypes = ["EDC / electricity supply approval", "Ministry (MME) operating approval", "Business licence / patent tax", "Fire safety certificate", "Land / lease agreement", "MOU / partner agreement", "Environmental approval", "Other"];
     if (!c.expCats.length) c.expCats = ["Rent / land lease", "Internet & SIM", "Repairs & maintenance", "Cleaning & consumables", "Security", "Transport & travel", "Other"];
     c.openAlert = +c.general["Fault open alert (hrs)"] || 24;
     c.khrUsd = +c.general["KHR per USD"] || 4000;
@@ -970,7 +980,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     // load a generous window so switching presets rarely needs another call
     var from = lo < addDays(today(), -200) ? lo : addDays(today(), -200);
     var to = hi > today() ? hi : today();
-    return api({ action: "sales", from: from, to: to }).then(function (j) { S.sales = j; setSync("ok", "Up to date " + timeNow()); });
+    var fr = !!S.freshSales; S.freshSales = false;
+    return api({ action: "sales", from: from, to: to, fresh: fr }).then(function (j) { S.sales = j; setSync("ok", "Up to date " + timeNow()); });
   }
 
   function renderDash() {
@@ -1230,14 +1241,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         ctx.save(); ctx.strokeStyle = it.color; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, it.y); ctx.lineTo(x2, it.y); ctx.stroke();
         ctx.fillStyle = it.color; ctx.beginPath(); ctx.arc(x0, y0, 2.5, 0, 7); ctx.fill();
         ctx.textAlign = "left"; ctx.textBaseline = "middle";
-        ctx.fillStyle = INK; ctx.font = "600 12px Inter, Arial, sans-serif"; ctx.fillText(it.l1, x2 + 5, it.y - 7);
-        ctx.fillStyle = MUT; ctx.font = "11px Inter, Arial, sans-serif"; ctx.fillText(it.l2, x2 + 5, it.y + 8);
+        ctx.fillStyle = INK; ctx.font = "600 12px Arial, sans-serif"; ctx.fillText(it.l1, x2 + 5, it.y - 7);
+        ctx.fillStyle = MUT; ctx.font = "11px Arial, sans-serif"; ctx.fillText(it.l2, x2 + 5, it.y + 8);
         ctx.restore();
       });
       if (meta.data[0]) {
         var c = meta.data[0].getProps(["x", "y", "innerRadius"], true), fs = Math.max(10, Math.min(15, Math.floor(c.innerRadius / 4.2)));
-        ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = MUT; ctx.font = "11px Inter, Arial, sans-serif"; ctx.fillText("Total", c.x, c.y - 9);
-        ctx.fillStyle = INK; ctx.font = "700 " + fs + "px Inter, Arial, sans-serif"; ctx.fillText(fm(tot), c.x, c.y + 9); ctx.restore();
+        ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = MUT; ctx.font = "11px Arial, sans-serif"; ctx.fillText("Total", c.x, c.y - 9);
+        ctx.fillStyle = INK; ctx.font = "700 " + fs + "px Arial, sans-serif"; ctx.fillText(fm(tot), c.x, c.y + 9); ctx.restore();
       }
     } };
     return new Chart(cv, {
@@ -1253,7 +1264,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (!window.Chart) return;
     var css = getComputedStyle(document.documentElement);
     var acc = css.getPropertyValue("--accent").trim(), crit = css.getPropertyValue("--crit").trim(), warn = css.getPropertyValue("--warn").trim(), ink = css.getPropertyValue("--muted").trim(), line = css.getPropertyValue("--line").trim();
-    Chart.defaults.color = ink; Chart.defaults.borderColor = line; Chart.defaults.font.family = css.getPropertyValue("--font-body");
+    Chart.defaults.color = ink; Chart.defaults.borderColor = line; Chart.defaults.font.family = css.getPropertyValue("--font-report");
     var labels = A.dayList.map(function (d) { return d.slice(8) + "-" + MON[+d.slice(5, 7) - 1]; });
     var dd = A.dayList.map(function (d) { return A.daily[d]; });
     if (S.charts.daily) S.charts.daily.destroy();
@@ -1373,14 +1384,87 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     renderList(kind);
   }
 
+  /* Records dated by month only ("2026-11") are compared by month, so a From date of 1 Nov still includes November */
+  function outOfRange(d, from, to) {
+    if (/^\d{4}-\d{2}$/.test(d)) return (from && d < String(from).slice(0, 7)) || (to && d > String(to).slice(0, 7)) ? true : false;
+    return (from && d < from) || (to && d > to) ? true : false;
+  }
+  /* ---------- sortable tables: click a header to sort, click again to reverse ---------- */
+  var TSORT = {};
+  var NO_SORT = ".iv-items, .rep-t, .pd-frame, .heat, .perm, .sc-pt, .nosort";
+  var MON3 = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function sortKey(txt) {
+    var t = String(txt || "").replace(/−/g, "-").trim();
+    if (!t || t === "—" || t === "-" || t === "–") return null;
+    var m;
+    if ((m = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[ T](\d{2}):(\d{2}))?/.exec(t))) return [0, +m[1] * 1e8 + +m[2] * 1e6 + (+m[3] || 0) * 1e4 + (+m[4] || 0) * 100 + (+m[5] || 0)];
+    if ((m = /^(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ,]+(\d{4})(?:,? (\d{1,2}):(\d{2}))?/.exec(t)) && MON3[m[2].toLowerCase()]) return [0, +m[3] * 1e8 + MON3[m[2].toLowerCase()] * 1e6 + +m[1] * 1e4 + (+m[4] || 0) * 100 + (+m[5] || 0)];
+    if ((m = /^([A-Za-z]{3})[a-z]* (\d{4})$/.exec(t)) && MON3[m[1].toLowerCase()]) return [0, +m[2] * 1e8 + MON3[m[1].toLowerCase()] * 1e6];
+    var n = t.replace(/[$,\s]|USD|KHR|kWh|kW|kVA|hrs?|days?|%|៛/gi, "");
+    if (/^[-+]?\d*\.?\d+$/.test(n)) return [0, parseFloat(n)];
+    return [1, t.toLowerCase()];
+  }
+  function headerIndex(th) {
+    // column position of a header cell, allowing for colspan/rowspan in multi-row headers
+    var thead = th.closest("thead"), grid = [];
+    Array.prototype.forEach.call(thead.rows, function (row, r) {
+      grid[r] = grid[r] || []; var c = 0;
+      Array.prototype.forEach.call(row.cells, function (cell) {
+        while (grid[r][c]) c++;
+        var cs = cell.colSpan || 1, rs = cell.rowSpan || 1;
+        for (var i = 0; i < rs; i++) for (var j = 0; j < cs; j++) { grid[r + i] = grid[r + i] || []; grid[r + i][c + j] = cell; }
+        if (cell === th) th._col = cs === 1 ? c : -1;
+        c += cs;
+      });
+    });
+    return th._col;
+  }
+  function tableKey(tbl) {
+    var host = tbl.closest("[id]"); return (host ? host.id : "") + "|" + Array.prototype.map.call(tbl.querySelectorAll("thead th"), function (x) { return x.textContent; }).join("|");
+  }
+  function sortTable(tbl, col, dir) {
+    var body = tbl.tBodies[0]; if (!body) return;
+    var rows = Array.prototype.slice.call(body.rows), fixedTop = [], fixedEnd = [], movable = [];
+    rows.forEach(function (tr) {
+      if (tr.classList.contains("total") || tr.classList.contains("sec") || (tr.cells.length === 1 && tr.cells[0].colSpan > 1)) fixedEnd.push(tr);
+      else movable.push(tr);
+    });
+    movable.forEach(function (tr, i) { tr._k = sortKey(tr.cells[col] ? (tr.cells[col].getAttribute("data-sort") || tr.cells[col].textContent) : ""); tr._i = i; });
+    movable.sort(function (a, b) {
+      var x = a._k, y = b._k;
+      if (x === null && y === null) return a._i - b._i;
+      if (x === null) return 1; if (y === null) return -1;
+      var r = x[0] - y[0] || (x[0] === 0 ? x[1] - y[1] : String(x[1]).localeCompare(String(y[1]), undefined, { numeric: true }));
+      return (dir === "desc" ? -r : r) || a._i - b._i;
+    });
+    fixedTop.concat(movable, fixedEnd).forEach(function (tr) { body.appendChild(tr); });
+    Array.prototype.forEach.call(tbl.querySelectorAll("thead th"), function (x) { x.removeAttribute("data-sort"); });
+  }
+  function markSortable(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll("table"), function (tbl) {
+      if (tbl.closest(NO_SORT) || tbl.matches(NO_SORT) || tbl.closest("#printArea, .rep, .iv-page") || !tbl.tHead || !tbl.tBodies[0] || tbl.tBodies[0].rows.length < 2) return;
+      Array.prototype.forEach.call(tbl.tHead.querySelectorAll("th"), function (th) { if (th.textContent.trim() && (th.colSpan || 1) === 1) th.classList.add("sortable"); });
+      var st = TSORT[tableKey(tbl)];
+      if (st && !tbl._sorted) { tbl._sorted = true; sortTable(tbl, st.col, st.dir); var h = tbl.tHead.querySelectorAll("th.sortable"); Array.prototype.forEach.call(h, function (x) { if (headerIndex(x) === st.col) x.setAttribute("data-sort", st.dir); }); }
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var th = ev.target.closest && ev.target.closest("th.sortable"); if (!th || ev.target.closest("input, select, button, a")) return;
+    var tbl = th.closest("table"), col = headerIndex(th); if (col < 0) return;
+    var dir = th.getAttribute("data-sort") === "asc" ? "desc" : "asc";
+    sortTable(tbl, col, dir); th.setAttribute("data-sort", dir); tbl._sorted = true;
+    TSORT[tableKey(tbl)] = { col: col, dir: dir };
+  });
+  var sortObs = new MutationObserver(function () { clearTimeout(sortObs.t); sortObs.t = setTimeout(function () { markSortable(document); }, 60); });
+  sortObs.observe(document.documentElement, { childList: true, subtree: true });
+
   function filteredRecords(kind) {
     var K = KINDS[kind], f = LF[kind], now = Date.now();
     var q = (f.q || "").toLowerCase();
     return S.data[K.list].filter(function (r) {
       if (f.station !== "*" && r.station !== f.station) return false;
       var d = String(r[K.dateField] || "").slice(0, 10);
-      if (f.from && d < f.from) return false;
-      if (f.to && d > f.to) return false;
+      if (outOfRange(d, f.from, f.to)) return false;
       if (f.status === "void") { if (active(r)) return false; }
       else if (!active(r)) return false;
       else if (f.status !== "all") {
@@ -1406,6 +1490,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       var i = incidentInfo(r, now); return [esc(r.id), esc(stName(r.station)), fDT(r.occurred), '<span class="chip ' + sevChip(r.severity) + '">' + esc(r.severity) + "</span>", esc(r.type), '<div class="desc">' + esc(r.description) + "</div>", n0(r.injuries || 0), i.onTime === "Y" ? '<span class="chip ok">Yes</span>' : i.onTime === "N" ? '<span class="chip bad">No</span>' : "—", '<span class="chip ' + i.chip + '">' + esc(i.label) + "</span>"]; } };
     if (kind === "caps") return { head: ["CAP ID", "Station", "Audit", "Item", "Non-conformance", "Risk", "Responsible", "Target", "CAP status", "Follow-up"], row: function (r) {
       var i = capInfo(r); return [esc(r.id), esc(stName(r.station)), esc(r.auditId || "—") + '<div class="small muted">' + fDate(r.auditDate) + "</div>", esc(r.item), '<div class="desc">' + esc(r.nonconf) + "</div>", '<span class="chip ' + riskChip(r.risk) + '">' + esc(r.risk) + "</span>", esc(r.responsible), r.target ? fDate(r.target) : "—", esc(r.capStatus), '<span class="chip ' + i.chip + '">' + esc(i.label) + "</span>"]; } };
+    if (kind === "stdocs") return KINDS.stdocs.cols;
     if (kind === "customers") return { head: ["ID", "Category", "Customer name", "Station", "Company (export)", "Phone", "Contact", "Royalty %", "Bank account"], row: function (r) {
       var cat = custCat(r);
       return [esc(r.id), '<span class="chip ' + (cat === "Franchisee" ? "ok" : cat === "Agent" ? "warn" : "idle") + '">' + esc(cat) + "</span>", esc(r.billName), r.station ? esc(stName(r.station)) : "—", esc(r.company || "—"), esc(r.phone), esc((r.contact || "") + (r.position ? ", " + r.position : "")),
@@ -1492,6 +1577,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       else if (f.t === "charger") input = '<input name="' + f.k + '" list="dlCharger" value="' + esc(v) + '" maxlength="60"><datalist id="dlCharger"></datalist>';
       else if (f.t === "linkI" || f.t === "linkF") input = '<input name="' + f.k + '" list="dl' + f.t + '" value="' + esc(v) + '" maxlength="20" placeholder="' + (f.t === "linkI" ? "I-0001" : "F-0001") + '"><datalist id="dl' + f.t + '"></datalist>';
       else if (f.t === "info") { html += '<div class="' + cls + '" data-info="' + f.k + '"><span class="hint"></span></div>'; return; }
+      else if (f.t === "file") { cls = "f w3" + (rec ? "" : " req");
+        input = (rec && rec.fileName ? '<span class="small">Current file: <a href="#" data-docopen="' + esc(rec.id) + '"><i class="ti ti-file"></i> ' + esc(rec.fileName) + "</a> (" + n0(+rec.fileKb || 0) + " KB) — choose a new file only to replace it</span>" : "") +
+          '<input type="file" name="' + f.k + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx">'; }
       else input = '<input name="' + f.k + '" value="' + esc(v) + '" maxlength="200">';
       html += '<label class="' + cls + '" data-fk="' + f.k + '"><span>' + esc(f.l) + "</span>" + input + (f.hint ? '<span class="hint">' + esc(f.hint) + "</span>" : "") + "</label>";
     });
@@ -1519,7 +1607,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("recLeft").innerHTML = left;
     if ($("recStaffChg")) $("recStaffChg").onclick = function () { $("dlgRec").close(); openRecord("staffchg", null); var f = $("formRec"); f.elements.staff.value = rec.id; f.elements.effective.value = today(); refreshDynamic(); };
     if ($("recInvDl")) $("recInvDl").onclick = function () { $("dlgRec").close(); reprintInvoice(rec); };
-    var ro = !!K.noSave || (kind === "station" ? S.role !== "admin" : !canEdit(KIND_AREA[kind]));
+    var ro = !!K.noSave || (kind === "station" ? (rec ? !canEdit("stedit") : S.role !== "admin") : !canEdit(KIND_AREA[kind]));
     $("recSave").disabled = !!(rec && !active(rec) && S.role !== "admin") || ro;
     $("recSave").hidden = ro;
     refreshDynamic();
@@ -1566,6 +1654,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (f.when) { var lw = form.querySelector('[data-fk="' + f.k + '"]'); if (lw && lw.hidden) { rec[f.k] = ""; return; } }
       if (f.t === "multi") { var box = form.querySelector('[data-multi="' + f.k + '"]'), mv = [].slice.call(box.querySelectorAll("input[value]:checked")).map(function (x) { return x.value; }).join("; ");
         if (f.req && !mv) missing.push(f.l); rec[f.k] = mv; return; }
+      if (f.t === "file") { var fe = form.elements[f.k]; if (!ED.rec && !(fe && fe.files && fe.files.length)) missing.push(f.l); return; }
       var e = form.elements[f.k]; var v = e ? String(e.value || "").trim() : "";
       if (f.t === "dt" && v) v = v.replace("T", " ").slice(0, 16);
       if (f.req && !v) missing.push(f.l);
@@ -1604,7 +1693,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       return;
     }
     setSync("busy", "Saving…");
-    api({ action: "save", kind: ED.kind, record: r }).then(function (j) {
+    var fileEl = ED.kind === "stdocs" ? $("formRec").elements.file : null, fileP = Promise.resolve(null);
+    if (fileEl && fileEl.files && fileEl.files[0]) {
+      var fl = fileEl.files[0];
+      if (fl.size > 10 * 1024 * 1024) { $("recSave").disabled = false; $("recErr").textContent = "The file is " + (fl.size / 1048576).toFixed(1) + " MB. The limit is 10 MB."; setSync("ok", ""); return; }
+      fileP = new Promise(function (res, rej) { var rd = new FileReader(); rd.onload = function () { res({ name: fl.name, mime: fl.type || "application/octet-stream", data: String(rd.result).split(",")[1] }); }; rd.onerror = function () { rej({ code: "client", detail: "The file couldn't be read." }); }; rd.readAsDataURL(fl); });
+      $("recErr").textContent = "Uploading " + fl.name + "…";
+    }
+    fileP.then(function (file) { var body = { action: "save", kind: ED.kind, record: r }; if (file) body.file = file; return api(body); }).then(function (j) {
       upsertLocal(ED.kind, j.record); if (ED.kind === "prices") salesChanged();
       if (ED.kind === "staff" || ED.kind === "staffchg" || ED.kind === "staffot") refreshPayroll();
       setSync("ok", "Saved " + timeNow());
@@ -1686,12 +1782,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         if (!active(r) || !ids[r.station]) return;
         var d = String(r[K.dateField]).slice(0, 10);
         var info = kind === "faults" ? faultInfo(r, now) : kind === "complaints" ? complaintInfo(r, now) : kind === "incidents" ? incidentInfo(r, now) : { label: "", open: false };
-        if ((d < P.from || d > P.to) && !info.open) return;
+        if (outOfRange(d, P.from, P.to) && !info.open) return;
         rows.push([r.id].concat(fl.map(function (f) { return r[f.k]; })).concat([info.label]));
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), K.plural.slice(0, 31));
     });
-    XLSX.writeFile(wb, "Daily_Ops_Report_" + P.from + "_to_" + P.to + ".xlsx");
+    xlSave(wb, "Daily_Ops_Report_" + P.from + "_to_" + P.to + ".xlsx");
   }
   function nz(v) { return isNaN(v) ? "" : v; }
 
@@ -1976,6 +2072,15 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "month", l: "Month", t: "month", req: 1 }, { k: "staff", l: "Staff member", t: "staffSel", req: 1, w: 2 }, { k: "station", l: "Station", t: "station", req: 1 },
       { k: "ot", l: "OT hours", t: "num" }, { k: "hol", l: "Public holiday days worked", t: "num" }, { k: "bonus", l: "Bonus / other (USD)", t: "num" }, { k: "notes", l: "Notes", t: "long", w: 3, hint: "What the bonus / other benefit is for" }
     ] };
+  KINDS.stdocs = { label: "Station document", plural: "Station approval documents", list: "stdocs", dateField: "issued", group: "stdocs",
+    intro: "Approval documents for each station (EDC, ministry, licences, agreements…). The file is kept in Drive under Station documents / <station>; it opens from here for everyone with the Station documents right.",
+    fields: [
+      { k: "station", l: "Station", t: "station", req: 1 }, { k: "docType", l: "Document type", t: "select", req: 1, opts: function () { return S.cfg.docTypes; } },
+      { k: "title", l: "Title", t: "text", req: 1, w: 2, hint: "e.g. EDC connection approval 630 kVA" }, { k: "docNo", l: "Document no.", t: "text" }, { k: "issuedBy", l: "Issued by", t: "text" },
+      { k: "issued", l: "Issue date", t: "date" }, { k: "expiry", l: "Expiry date", t: "date", hint: "Leave blank if it does not expire" },
+      { k: "file", l: "File (PDF, image, Word or Excel — max 10 MB)", t: "file" }, { k: "notes", l: "Notes", t: "long", w: 3 }
+    ],
+    cols: { head: ["ID", "Station", "Type", "Title", "Issued", "Expiry", "File"], row: function (r) { return [esc(r.id), esc(stName(r.station)), esc(r.docType), esc(r.title), r.issued ? fDate(r.issued) : "—", docExpiryChip(r), esc(r.fileName || "")]; } } };
   KINDS.targets = { label: "Sales target", plural: "Monthly sales targets", list: "targets", dateField: "from", group: "kpi",
     intro: "Revenue target per station per month (USD), used by KPI C2 \u201cRevenue vs target\u201d. One row can cover a range of months; leave \u201cTo month\u201d empty to keep it going. Months with no row here use the station\u2019s default target in the Stations tab (column Q). Rows for the same station can\u2019t overlap.",
     fields: [
@@ -2275,7 +2380,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var logo = wb.addImage({ base64: VET_LOGO_KH, extension: "png" });
     var OR = "FFC65911", TT = "FFE36C09", SOFT = "FFFDE9D9";
     var bd = { style: "thin", color: { argb: "FFBFBFBF" } }, box = { top: bd, bottom: bd, left: bd, right: bd };
-    var f = function (o) { var x = { name: "Calibri", size: 10 }; for (var k in o) x[k] = o[k]; return x; };
+    var f = function (o) { var x = { name: "Arial", size: 10 }; for (var k in o) x[k] = o[k]; return x; };
     var KHR = '_("៛"* #,##0.00_);_("៛"* \\(#,##0.00\\);_("៛"* "-"??_);_(@_)', NUM = "#,##0.00";
     var used = {};
     L.forEach(function (x) {
@@ -2334,7 +2439,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       });
       ws.pageSetup = { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }, printArea: "A1:G" + (r + 6) };
     });
-    return wb.xlsx.writeBuffer().then(function (buf) {
+    return wb.xlsx.writeBuffer().then(arialZip).then(function (buf) {
       var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), url = URL.createObjectURL(blob), a = document.createElement("a");
       var sel = $("dsSt"); a.href = url; a.download = "Daily_Sale_" + $("dsDate").value + "_" + (sel.value === "*" ? "All_stations" : sel.options[sel.selectedIndex].text.replace(/[^A-Za-z0-9]+/g, "_")) + ".xlsx";
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
@@ -2838,6 +2943,22 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     el.querySelectorAll("[data-sc]").forEach(function (b) { b.onclick = function () { SC.id = b.getAttribute("data-sc"); renderStCtl(); }; });
     drawStCtl();
   }
+  function docExpiryChip(r) {
+    if (!r.expiry) return '<span class="chip idle">No expiry</span>';
+    var d = daysBetween(today(), r.expiry);
+    return d < 0 ? '<span class="chip bad">Expired ' + fDate(r.expiry) + "</span>" : d <= 60 ? '<span class="chip warn">Expires ' + fDate(r.expiry) + " (" + d + " d)</span>" : '<span class="chip ok">Valid to ' + fDate(r.expiry) + "</span>";
+  }
+  function openDocFile(id) {
+    var w = window.open("", "_blank"); if (w) w.document.write("<p style=\"font-family:Arial;padding:20px\">Opening document…</p>");
+    api({ action: "docFile", id: id }).then(function (j) {
+      var bin = atob(j.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([u8], { type: j.mime }));
+      if (/^(application\/pdf|image\/)/.test(j.mime) && w) w.location.href = url;
+      else { if (w) w.close(); var a = document.createElement("a"); a.href = url; a.download = j.name; document.body.appendChild(a); a.click(); a.remove(); }
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }).catch(function (e) { if (w) w.close(); notice(errText(e), "bad"); });
+  }
+  document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("[data-docopen]"); if (!a) return; ev.preventDefault(); ev.stopPropagation(); openDocFile(a.getAttribute("data-docopen")); });
   function drawStCtl() {
     var body = $("scBody"), s = S.cfg.stById[SC.id]; if (!s) { body.innerHTML = '<p class="muted">No stations.</p>'; return; }
     var dl = function (rows) { return '<dl class="sc-dl">' + rows.filter(Boolean).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>"; };
@@ -2850,7 +2971,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var head = '<div class="panel"><div class="sc-head"><div><h2>' + esc(s.name) + '</h2><div class="sc-sub">' + esc(s.id) + " · " + esc(s.short) + " · " + esc(s.province || "") + (s.nr ? " · " + s.nr.split(", ").map(function (r) { return '<span class="chip" style="background:#fff4d6;color:#7a5200;border-color:#f0d48a"><i class="ti ti-road"></i> ' + esc(r) + "</span>"; }).join(" ") : "") + ' · <span class="chip ' + (tg === "VET-owned" ? "ok" : tg === "HSP" ? "idle" : "warn") + '">' + esc(s.type || "—") + "</span> " +
       (s.active ? '<span class="chip ok">Active</span>' : '<span class="chip bad">Inactive</span>') + "</div>" +
       '<div class="sc-sub" style="margin-top:4px">' + (!s.opened ? "Opening date not set" : s.opened > today() ? '<span class="chip warn">Opens ' + fDate(s.opened) + "</span> in " + daysBetween(today(), s.opened) + " days" : "Opened " + fDate(s.opened) + " · " + esc(tenure(s.opened)) + " in operation") + " · " + (s.hrs || 24) + " hrs/day</div></div>" +
-      '<div class="inrow noprint">' + (S.role === "admin" ? '<button class="btn ghost" type="button" id="scEdit"><i class="ti ti-pencil"></i> Edit station</button>' : "") + '<button class="btn ghost" type="button" id="scPrint"><i class="ti ti-printer"></i> Print profile</button></div></div>' +
+      '<div class="inrow noprint">' + (canEdit("stedit") ? '<button class="btn ghost" type="button" id="scEdit"><i class="ti ti-pencil"></i> Edit station</button>' : "") + (canEdit("stdocs") ? '<button class="btn ghost" type="button" id="scDocUp"><i class="ti ti-file-upload"></i> Submit approval document</button>' : "") + '<button class="btn ghost" type="button" id="scPrint"><i class="ti ti-printer"></i> Print profile</button></div></div>' +
       (s.notes ? '<p class="small muted" style="margin:10px 0 0"><i class="ti ti-notes"></i> ' + esc(s.notes) + "</p>" : "") + "</div>";
     var equip = '<div class="panel"><h3><i class="ti ti-bolt"></i> Equipment</h3>' +
       '<div class="small muted">Chargers by rated power</div><div class="sc-pw">' + pw.map(function (p) { var n = +p[1] || 0; return '<span class="' + (n ? "" : "zero") + '"><b>' + n + "</b><small>" + p[0] + " kW</small></span>"; }).join("") + "</div>" +
@@ -2913,6 +3034,19 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
           var x = r.x, why = x.status === "Left" ? "left " + fDate(x.left.effective) : "moved to " + stName(x.station);
           return '<li><a href="#" data-open="staff" data-id="' + esc(r.m.id) + '">' + esc(r.m.name) + "</a> — " + esc(why) + "</li>"; }).join("") + "</ul></details>" : "") + "</div>";
     }
+    // approval documents
+    var docsHtml = "";
+    if (can("stdocs")) {
+      var docs = (S.data.stdocs || []).filter(function (d) { return active(d) && d.station === s.id; }).sort(function (a, b) { return (a.docType + a.title).localeCompare(b.docType + b.title); });
+      var exp = docs.filter(function (d) { return d.expiry && d.expiry < today(); }).length, soonD = docs.filter(function (d) { return d.expiry && d.expiry >= today() && daysBetween(today(), d.expiry) <= 60; }).length;
+      docsHtml = '<div class="panel" style="margin-top:14px"><div class="section-title" style="margin:0"><h3 style="margin:0"><i class="ti ti-file-certificate"></i> Approval documents</h3><div class="inrow noprint">' +
+        (canEdit("stdocs") ? '<button class="btn" type="button" id="scDocAdd">+ Submit document</button>' : "") + "</div></div>" +
+        '<p class="small muted" style="margin:6px 0 10px">' + docs.length + " document" + (docs.length === 1 ? "" : "s") + (exp ? ' · <b style="color:var(--crit)">' + exp + " expired</b>" : "") + (soonD ? " · " + soonD + " expiring within 60 days" : "") + "</p>" +
+        (docs.length ? '<div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Title</th><th>Document no.</th><th>Issued by</th><th>Issued</th><th>Expiry</th><th class="noprint">File</th></tr></thead><tbody>' +
+          docs.map(function (d) { return '<tr class="click" data-open="stdocs" data-id="' + esc(d.id) + '"><td>' + esc(d.docType) + "</td><td><b>" + esc(d.title) + "</b>" + (d.notes ? '<div class="small muted">' + esc(d.notes) + "</div>" : "") + "</td><td>" + esc(d.docNo || "—") + "</td><td>" + esc(d.issuedBy || "—") + "</td><td>" + (d.issued ? fDate(d.issued) : "—") + "</td><td>" + docExpiryChip(d) +
+            '</td><td class="noprint"><a href="#" data-docopen="' + esc(d.id) + '"><i class="ti ti-file"></i> Open</a></td></tr>'; }).join("") + "</tbody></table></div>"
+          : '<p class="muted">No approval documents submitted for this station yet.</p>') + "</div>";
+    }
     // commercial / partner
     var custs = (S.data.customers || []).filter(function (c) { return active(c) && c.station === s.id; });
     var rents = (S.data.recurring || []).filter(function (r) { return active(r) && r.station === s.id && (!r.to || r.to >= today()); });
@@ -2922,9 +3056,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       ["Franchisee / partner", custs.length ? custs.map(function (c) { return esc(c.billName) + (c.royPct !== "" && c.royPct !== undefined ? " · royalty " + esc(String(royPctOf(c))) + "%" : ""); }).join("<br>") : '<span class="muted">none</span>'],
       ["Tenants / monthly rent", rents.length ? rents.map(function (r) { var c = custById(r.customer); return esc((c ? c.billName : r.customer) + " · " + n0(+r.amount) + " KHR"); }).join("<br>") : '<span class="muted">none</span>'],
       ["Special prices in force", prices.length ? prices.length + " rule" + (prices.length > 1 ? "s" : "") : '<span class="muted">none</span>']]) + "</div>";
-    body.innerHTML = head + '<div class="sc-grid">' + equip + '<div class="panel" id="scPerf"><h3><i class="ti ti-activity"></i> Performance</h3><p class="muted">Loading…</p></div>' + comm + '<div class="panel" id="scComp"><h3><i class="ti ti-shield-check"></i> Compliance &amp; open issues</h3><p class="muted">Loading…</p></div></div>' + staffHtml;
+    body.innerHTML = head + '<div class="sc-grid">' + equip + '<div class="panel" id="scPerf"><h3><i class="ti ti-activity"></i> Performance</h3><p class="muted">Loading…</p></div>' + comm + '<div class="panel" id="scComp"><h3><i class="ti ti-shield-check"></i> Compliance &amp; open issues</h3><p class="muted">Loading…</p></div></div>' + docsHtml + staffHtml;
     $("scPrint").onclick = function () { window.print(); };
     if ($("scEdit")) $("scEdit").onclick = function () { openRecord("station", s.id); };
+    var newDoc = function () { openRecord("stdocs", null); var f = $("formRec"); if (f.elements.station) f.elements.station.value = s.id; };
+    if ($("scDocUp")) $("scDocUp").onclick = newDoc; if ($("scDocAdd")) $("scDocAdd").onclick = newDoc;
     body.querySelectorAll("[data-chg]").forEach(function (b) { b.onclick = function (ev) {
       ev.stopPropagation(); var m = staffById(b.getAttribute("data-chg"));
       openRecord("staffchg", null); var f = $("formRec"); f.elements.staff.value = m.id; f.elements.effective.value = today(); f.elements.type.value = "Salary revision"; refreshDynamic();
@@ -2934,8 +3070,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     ensureSales(p0, td2).then(function () {
       if (SC.id !== id || !$("scPerf")) return;
       var one = function (f, t) {
-        var b = calc(f, t, [id], Date.now()).st[id], rev = (b.rev + b.nsRev) / S.cfg.khrUsd, tgt = targetUsd(id, f, t), up = b.cap ? 1 - b.downHrs / b.cap : NaN;
-        return { ses: b.sessions + b.nsSessions, kwh: b.kwh + b.nsKwh, rev: rev, tgt: tgt, succ: b.sessions ? b.ok / b.sessions : NaN, up: up };
+        var b = calc(f, t, [id], Date.now()).st[id], rev = b.rev / S.cfg.khrUsd, tgt = targetUsd(id, f, t), up = b.cap ? 1 - b.downHrs / b.cap : NaN;
+        return { ses: b.sessions, kwh: b.kwh, rev: rev, tgt: tgt, succ: b.sessions ? b.ok / b.sessions : NaN, up: up };
       };
       var a = one(m0, td2), b2 = one(p0, p1), last = S.sales && S.sales.last ? S.sales.last : "";
       var vt = function (x) { return x.tgt ? '<span class="chip ' + (x.rev / x.tgt >= 1 ? "ok" : x.rev / x.tgt >= 0.9 ? "warn" : "bad") + '">' + pct(x.rev / x.tgt, 0) + "</span>" : '<span class="muted">—</span>'; };
@@ -3039,7 +3175,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
     ws["!cols"] = [{ wch: 26 }].concat(D.months.map(function () { return { wch: 10 }; })).concat([{ wch: 12 }, { wch: 8 }]);
     XLSX.utils.book_append_sheet(wb, ws, "Expenses");
-    XLSX.writeFile(wb, "Operating_Expenses_" + D.from + "_to_" + D.to + ".xlsx");
+    xlSave(wb, "Operating_Expenses_" + D.from + "_to_" + D.to + ".xlsx");
   }
   function showKpSub(sub) {
     S.kpSub = sub;
@@ -3065,7 +3201,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     AREAS.forEach(function (a) {
       h += "<tr><td>" + esc(a[1]) + "</td>" + roles.map(function (r) {
         var l = PM[r][a[0]] || 0;
-        return '<td class="c"><input type="checkbox" data-prm="' + esc(r) + "|" + a[0] + '|1"' + (l >= 1 ? " checked" : "") + '></td><td class="c">' + (VIEW_ONLY[a[0]] ? '<span class="muted small">—</span>' : '<input type="checkbox" data-prm="' + esc(r) + "|" + a[0] + '|2"' + (l >= 2 ? " checked" : "") + ">") + "</td>";
+        return '<td class="c">' + (EDIT_ONLY[a[0]] ? '<span class="muted small">—</span>' : '<input type="checkbox" data-prm="' + esc(r) + "|" + a[0] + '|1"' + (l >= 1 ? " checked" : "") + '>') + '</td><td class="c">' + (VIEW_ONLY[a[0]] ? '<span class="muted small">—</span>' : '<input type="checkbox" data-prm="' + esc(r) + "|" + a[0] + '|2"' + (l >= 2 ? " checked" : "") + ">") + "</td>";
       }).join("") + '<td class="c muted">✓</td></tr>';
     });
     box.innerHTML = h + "</tbody></table>";
@@ -3472,7 +3608,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(inp), "Inputs");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ox), "Operating expenses");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(df), "Definitions");
-    XLSX.writeFile(wb, "Station_KPI_" + K.key + ".xlsx");
+    xlSave(wb, "Station_KPI_" + K.key + ".xlsx");
   }
 
   /* ---------- audits (AUD-R01) ---------- */
@@ -3800,7 +3936,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var bandRgb = "FF" + (bandColor(b) || "#667085").slice(1).toUpperCase();
     var ST = {
       title: { font: F({ size: 16, bold: true, color: { argb: WHITE } }), fill: fill(OR), alignment: { horizontal: "center", vertical: "middle", wrapText: true } },
-      doc: { font: F({ name: "Aptos Display", size: 10, bold: true, color: { argb: WHITE } }), fill: fill(OR), alignment: { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 } },
+      doc: { font: F({ name: "Arial", size: 10, bold: true, color: { argb: WHITE } }), fill: fill(OR), alignment: { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 } },
       lbl: { font: F({ bold: true }), fill: fill(SOFT), border: box, alignment: { vertical: "middle", wrapText: true } },
       lblc: { font: F({ bold: true }), fill: fill(SOFT), border: box, alignment: { horizontal: "center", vertical: "middle", wrapText: true } },
       val: { font: F(), border: box, alignment: { vertical: "middle", wrapText: true } },
@@ -3956,7 +4092,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     });
     page(w3, 33, "landscape", "T", Math.max(3, 3 + a.findings.length));
 
-    return wb.xlsx.writeBuffer().then(function (buf) {
+    return wb.xlsx.writeBuffer().then(arialZip).then(function (buf) {
       var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       var url = URL.createObjectURL(blob), el = document.createElement("a");
       el.href = url; el.download = "Audit_" + a.id + "_" + (s.short || a.station).replace(/[^A-Za-z0-9]+/g, "_") + "_" + a.date + ".xlsx";
@@ -3970,6 +4106,46 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var d = (S.cfg.reportDoc || {})[key] || {}, rev = String(d.rev || "—"); if (/^\d$/.test(rev)) rev = "0" + rev;
     var l = ["ID. (" + (d.code || "—") + ")", "Rev. " + rev + "   date: " + (d.revDate || "—"), "Effective date: " + (d.eff || "—")];
     return { code: d.code || "", lines: l, text: l.join("\n") };
+  }
+  /* Make Arial the workbook's own default font too (empty and newly typed cells), by editing the theme and base style inside the .xlsx */
+  function arialZip(buf) {
+    try {
+      var CFB = XLSX.CFB, zip = CFB.read(new Uint8Array(buf), { type: "array" });
+      var edit = function (name, fn) {
+        var e = CFB.find(zip, name); if (!e || !e.content) return;
+        var txt = new TextDecoder().decode(e.content), out = fn(txt);
+        if (out !== txt) e.content = new TextEncoder().encode(out);
+      };
+      edit("/xl/theme/theme1.xml", function (t) { return t.replace(/<a:latin typeface="[^"]*"/g, '<a:latin typeface="Arial"'); });
+      edit("/xl/styles.xml", function (t) { return t.replace(/<name val="(Calibri|Aptos[^"]*)"\s*\/>/g, '<name val="Arial"/>').replace(/<scheme val="(minor|major)"\s*\/>/g, ""); });
+      return CFB.write(zip, { fileType: "zip", type: "array", compression: true });
+    } catch (e) { if (window.console) console.warn("arialZip", e); return buf; }
+  }
+  /* Every Excel file is written in Arial: plain workbooks are copied into ExcelJS before saving (SheetJS can't set fonts) */
+  function xlSave(wb, name) {
+    function plain() { XLSX["write" + "File"](wb, name); }
+    loadExcelJS().then(function (EJ) {
+      var out = new EJ.Workbook();
+      wb.SheetNames.forEach(function (sn) {
+        var src = wb.Sheets[sn], ws = out.addWorksheet(sn), ref = src["!ref"];
+        if (ref) {
+          var R = XLSX.utils.decode_range(ref);
+          for (var r = R.s.r; r <= R.e.r; r++) for (var c = R.s.c; c <= R.e.c; c++) {
+            var a = XLSX.utils.encode_cell({ r: r, c: c }), x = src[a]; if (!x) continue;
+            var cell = ws.getCell(r + 1, c + 1);
+            cell.value = x.f ? { formula: x.f, result: x.v } : x.t === "d" ? new Date(x.v) : x.v;
+            if (x.z && x.z !== "General") cell.numFmt = x.z;
+            cell.font = { name: "Arial", size: 10, bold: r === R.s.r };
+          }
+        }
+        (src["!merges"] || []).forEach(function (m) { ws.mergeCells(m.s.r + 1, m.s.c + 1, m.e.r + 1, m.e.c + 1); });
+        (src["!cols"] || []).forEach(function (cw, i) { if (cw && (cw.wch || cw.wpx)) ws.getColumn(i + 1).width = cw.wch || cw.wpx / 7; });
+      });
+      return out.xlsx.writeBuffer().then(arialZip).then(function (buf) {
+        var url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), a = document.createElement("a");
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      });
+    }).catch(function (e) { if (window.console) console.error(e); plain(); });
   }
   function withExcel(fmt, plain) {
     loadExcelJS().then(function (EJ) { return fmt(EJ); }).catch(function (e) {
@@ -4003,7 +4179,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (titleW < 32 && titleTo >= titleFrom) { spanR = n - spanL; titleFrom = spanL + 1; titleTo = spanL; } // too narrow: title moves to its own band below
       var mergeFill = function (r1, c1, r2, c2, v, st) { for (var r = r1; r <= r2; r++) for (var c = c1; c <= c2; c++) { var x = cell(r, c); if (st.fill) x.fill = st.fill; } var t = cell(r1, c1); t.value = v; t.font = st.font; t.alignment = st.alignment; if (r2 > r1 || c2 > c1) ws.mergeCells(r1, c1, r2, c2); };
       var titleSt = { font: { name: "Arial", size: 16, bold: true, color: { argb: WHITE } }, fill: fill(OR), alignment: { horizontal: "center", vertical: "middle", wrapText: true } };
-      var docSt = { font: { name: "Aptos Display", size: 10, bold: true, color: { argb: WHITE } }, fill: fill(OR), alignment: { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 } };
+      var docSt = { font: { name: "Arial", size: 10, bold: true, color: { argb: WHITE } }, fill: fill(OR), alignment: { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 } };
       mergeFill(1, 1, 1, spanL, "", {});
       if (titleTo >= titleFrom) mergeFill(1, titleFrom, 1, titleTo, o.title, titleSt);
       mergeFill(1, n - spanR + 1, 1, n, doc.text, docSt);
@@ -4060,7 +4236,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       return { ws: ws, add: add, rag: rag, tint: tint, done: done, headerRow: hr, cell: cell, fill: fill, SOFT: SOFT };
     }
     function save(fname) {
-      return wb.xlsx.writeBuffer().then(function (buf) {
+      return wb.xlsx.writeBuffer().then(arialZip).then(function (buf) {
         var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
         var url = URL.createObjectURL(blob), el = document.createElement("a");
         el.href = url; el.download = fname; document.body.appendChild(el); el.click(); el.remove();
@@ -4367,7 +4543,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         if (!active(r) || !ids[r.station]) return;
         var d = String(r[K.dateField]).slice(0, 10);
         var inf = kind === "faults" ? faultInfo(r, now) : kind === "complaints" ? complaintInfo(r, now) : kind === "incidents" ? incidentInfo(r, now) : { label: "", open: false };
-        if ((d < P.from || d > P.to) && !inf.open) return;
+        if (outOfRange(d, P.from, P.to) && !inf.open) return;
         var rr = sh.add([r.id].concat(fl.map(function (f) { return r[f.k]; })).concat([inf.label]));
         if (inf.open) sh.tint(rr, fl.length + 2, /overdue|over /i.test(inf.label) ? "R" : "A");
       });
@@ -4480,7 +4656,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var w2 = XLSX.utils.aoa_to_sheet(chk); w2["!cols"] = [{ wch: 5 }, { wch: 28 }, { wch: 60 }, { wch: 10 }, { wch: 12 }, { wch: 60 }, { wch: 14 }, { wch: 6 }, { wch: 40 }];
     XLSX.utils.book_append_sheet(wb, w2, "Audit Checklist");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cp), "CAP-F01 Corrective Action Plan");
-    XLSX.writeFile(wb, "Audit_" + a.id + "_" + (s.short || a.station).replace(/[^A-Za-z0-9]+/g, "_") + "_" + a.date + ".xlsx");
+    xlSave(wb, "Audit_" + a.id + "_" + (s.short || a.station).replace(/[^A-Za-z0-9]+/g, "_") + "_" + a.date + ".xlsx");
   }
   function exportAuditListPlain() {
     if (typeof XLSX === "undefined") { notice("The spreadsheet library hasn't loaded yet. Try again in a moment.", "bad"); return; }
@@ -4492,7 +4668,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Audits");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cp), "CAP master list");
-    XLSX.writeFile(wb, "Station_Audits_and_CAP_" + todayD() + ".xlsx");
+    xlSave(wb, "Station_Audits_and_CAP_" + todayD() + ".xlsx");
   }
 
   /* ---------- dashboard: compliance tiles ---------- */
@@ -4582,13 +4758,26 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     sel.innerHTML = h; sel.value = cur; if (!sel.value) sel.value = "*";
   }
 
-  function loadAll() {
+  /* The last data set is kept in this browser so the page opens at once; fresh data replaces it a moment later. Cleared on sign-out. */
+  var LS_CACHE = "dor.cache.";
+  function saveLocal(j) { try { if (j && j.username) localStorage.setItem(LS_CACHE + j.username, JSON.stringify(j)); } catch (e) {} }
+  function readLocal() { try { var j = JSON.parse(localStorage.getItem(LS_CACHE + (S.username || "")) || "null"); return j && j.ok && j.username === S.username ? j : null; } catch (e) { return null; } }
+  function clearLocal() { try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(LS_CACHE) === 0) localStorage.removeItem(k); }); } catch (e) {} }
+  function loadAll(opt) {
+    opt = opt || {};
     if (S.busy) return Promise.resolve();
     S.busy = true;
     setSync("busy", "Loading…");
-    return api({ action: "bootstrap" }).then(function (j) {
-      S.data = j; S.role = j.role; S.user = j.user; S.username = j.username; S.cfg = buildCfg(j);
-      S.lastLoad = Date.now();
+    return api({ action: "bootstrap", fresh: !!opt.fresh }).then(function (j) {
+      var oldRange = S.data && S.data.salesRange ? JSON.stringify(S.data.salesRange) : "";
+      if (oldRange && oldRange !== JSON.stringify(j.salesRange || null)) S.sales = null;   // new sales were imported
+      saveLocal(j);
+      applyData(j, false);
+    }).catch(function (e) { handleError(e, "Loading"); }).then(function () { S.busy = false; });
+  }
+  function applyData(j, fromCache) {
+      S.data = j; S.role = j.role; S.user = j.user; S.username = j.username; S.cfg = buildCfg(j); S.dataVer = j.dataVer || "";
+      S.lastLoad = fromCache ? 0 : Date.now();
       $("whoName").textContent = S.user;
       $("whoRole").textContent = roleLabel(S.role); $("whoRole").hidden = false;
       document.querySelectorAll("#tabs [data-need]").forEach(function (b) { b.hidden = !can(b.getAttribute("data-need")); });
@@ -4596,15 +4785,23 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (j.mustChange) openPw(true);
       fillStationFilter();
       notice("");
-      setSync("ok", "Up to date " + timeNow());
+      setSync(fromCache ? "busy" : "ok", fromCache ? "Showing saved copy — updating…" : "Up to date " + timeNow());
       updateCounts();
       show(S.view);
-    }).catch(function (e) { handleError(e, "Loading"); }).then(function () { S.busy = false; });
+  }
+  /* Cheap check every few minutes: reload only when someone changed something */
+  function checkForChanges() {
+    if (!S.data || S.busy) return Promise.resolve();
+    return api({ action: "ping" }).then(function (j) {
+      if (j.dataVer && j.dataVer !== S.dataVer) return loadAll();
+      setSync("ok", "Up to date " + timeNow()); S.lastLoad = Date.now();
+      if (S.view === "faults" || S.view === "complaints" || S.view === "incidents" || S.view === "caps" || S.view === "dash") show(S.view);   // keep open-item ages current
+    }).catch(function (e) { if (e && e.code === "signed_out") handleError(e); });
   }
 
   function signOut(msg, tellServer) {
     if (tellServer && S.token) api({ action: "logout" }).catch(function () {});
-    S.token = ""; S.data = null;
+    S.token = ""; S.data = null; clearLocal();
     try { localStorage.removeItem(LS_TOK); sessionStorage.removeItem(LS_TOK); } catch (e) {}
     $("whoName").textContent = ""; $("whoRole").hidden = true;
     document.querySelectorAll("#tabs [data-need]").forEach(function (b) { b.hidden = true; });
@@ -4631,6 +4828,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       else $("fPreset").value = "last7";
     } catch (e) { $("fPreset").value = "last7"; }
     if (!S.token) { signOut(""); return; }
+    var local = readLocal();
+    if (local) { try { applyData(local, true); } catch (e) { S.data = null; } }
     loadAll().then(function () { if (S.pendingStation && S.data) { $("fStation").value = S.pendingStation; if (!$("fStation").value) $("fStation").value = "*"; if (S.view === "dash") renderDash(); } });
   }
 
@@ -4663,7 +4862,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       S.pwForced = false; $("dlgPw").close(); S.data.mustChange = false; notice("Password changed.", "info"); setTimeout(function () { notice(""); }, 4000);
     }).catch(function (e) { $("pwErr").textContent = errText(e); });
   });
-  $("btnRefresh").addEventListener("click", function () { S.sales = null; loadAll(); });
+  $("btnRefresh").addEventListener("click", function () { S.sales = null; S.freshSales = true; loadAll({ fresh: true }); });
   $("tabs").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-v]"); if (b) show(b.getAttribute("data-v")); });
   ["fFrom", "fTo"].forEach(function (id) { $(id).addEventListener("change", function () { $("fPreset").value = "custom"; renderDash(); }); });
   ["fPreset", "fCompare", "fStation", "fCmpFrom", "fCmpTo"].forEach(function (id) { $(id).addEventListener("change", renderDash); });
@@ -4674,6 +4873,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (S.lastCalc) drawStationTable(S.lastCalc.A, Object.keys(S.lastCalc.A.st));
   }); });
   document.addEventListener("click", function (ev) {
+    if (ev.target.closest("[data-docopen]")) return;   // the file link inside a document row opens the file, not the form
     var o = ev.target.closest("[data-open]");
     if (o && S.data) { ev.preventDefault(); openRecord(o.getAttribute("data-open"), o.getAttribute("data-id")); return; }
     var n = ev.target.closest("[data-new]"); if (n) { openRecord(n.getAttribute("data-new"), null); return; }
@@ -4693,9 +4893,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   // keep the open-item ages fresh and pick up teammates' entries
   setInterval(function () {
     if (!S.data || document.hidden || $("dlgRec").open || S.view === "import" || S.view === "audit" && AU.editing) return;
-    loadAll();
+    checkForChanges();
   }, 180000);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && S.data && !$("dlgRec").open && !(S.view === "audit" && AU.editing) && Date.now() - (S.lastLoad || 0) > 60000) { S.lastLoad = Date.now(); loadAll(); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && S.data && !$("dlgRec").open && !(S.view === "audit" && AU.editing) && Date.now() - (S.lastLoad || 0) > 60000) { S.lastLoad = Date.now(); checkForChanges(); } });
 
   window.addEventListener("load", init);
 })();
