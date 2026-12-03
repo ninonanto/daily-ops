@@ -68,6 +68,7 @@ nav.sub button[aria-selected="true"] { background: var(--accent-soft); border-co
 .notice { background: var(--warn-soft); border-left: 4px solid var(--warn); padding: 9px 12px; border-radius: 4px; }
 .notice.info { background: var(--accent-soft); border-left-color: var(--accent); }
 .notice.bad { background: var(--crit-soft); border-left-color: var(--crit); }
+.notice.ok { background: #e7f6ec; border-color: #9fd3b0; color: #14532d; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 .panel.accent { border-top: 4px solid var(--accent); }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
@@ -156,6 +157,17 @@ td.rag { text-align: center; font-weight: 600; }
 td.rag.G { background: var(--ok-soft); color: var(--ok); } td.rag.A { background: var(--warn-soft); color: var(--warn); } td.rag.R { background: var(--crit-soft); color: var(--crit); }
 .band-chip { display: inline-block; min-width: 54px; text-align: center; border-radius: 12px; padding: 1px 8px; font-weight: 600; font-size: 12px; }
 .band-chip.G { background: var(--ok); color: #fff; } .band-chip.A { background: var(--warn); color: #fff; } .band-chip.R { background: var(--crit); color: #fff; } .band-chip.N { background: var(--line); color: var(--muted); }
+.mt-tbl { width: 100%; border-collapse: collapse; } .mt-tbl th { position: static; }
+.mt-tbl td { vertical-align: top; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.mt-tbl .km { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.mt-tbl tr.sec td { background: var(--accent-soft); font-weight: 700; color: var(--accent); }
+.pf { display: inline-flex; gap: 4px; } .pf label { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600; font-size: 12px; user-select: none; }
+.pf input { display: none; } .pf input:checked + span.p { color: #fff; } .pf label.on-p { background: #1e7b4a; color: #fff; border-color: #1e7b4a; } .pf label.on-f { background: #b42318; color: #fff; border-color: #b42318; }
+.mt-safety { background: #fff4e5; border: 1px solid #f3c8a5; border-radius: 8px; padding: 10px 12px; margin: 12px 0; font-size: 13px; }
+.mt-overall { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.mt-overall label { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; width: auto !important; margin: 0; }
+.mt-overall label input { width: 16px !important; min-width: 16px; flex: 0 0 auto; margin: 0; }
+.mt-pdf { position: absolute; left: -12000px; top: 0; width: 760px; background: #fff; }
 .aud-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 @media (max-width: 980px) { .aud-layout { grid-template-columns: 1fr; } }
 .aud-side { position: sticky; top: 110px; display: flex; flex-direction: column; gap: 12px; }
@@ -322,6 +334,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
     <button type="button" data-v="nonsys" data-need="nonsys" hidden><i class="ti ti-receipt"></i>Non-system sales</button>
     <button type="button" data-v="kpi" data-need="kpi" hidden><i class="ti ti-chart-bar"></i>Station KPI &amp; targets</button>
     <button type="button" data-v="audit" data-need="audit" hidden><i class="ti ti-clipboard-check"></i>Audits</button>
+    <button type="button" data-v="tech" data-need="techtab" hidden><i class="ti ti-tool"></i>Tech Team <span class="count" id="cntTech" hidden></span></button>
     <button type="button" data-v="caps" data-need="caps" hidden><i class="ti ti-checklist"></i>CAP list <span class="count" id="cntCaps" hidden></span></button>
     <button type="button" data-v="inputs" data-need="inputs" hidden><i class="ti ti-file-invoice"></i>Bills &amp; expenses</button>
     <button type="button" data-v="acct" data-need="acct" hidden><i class="ti ti-calculator"></i>Accounting</button>
@@ -443,6 +456,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
     <section id="v-kpi"></section><section id="v-targets" hidden></section>
   </section>
   <section id="v-audit" hidden></section>
+  <section id="v-tech" hidden></section>
   <section id="v-inputs" hidden>
     <nav class="sub" id="inSub">
       <button type="button" data-sub="expov" aria-selected="true"><i class="ti ti-chart-pie"></i> Expense overview</button>
@@ -569,12 +583,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   var ROLE_LABEL = { admin: "Admin", ops01: "Ops01", ops02: "Ops02" };
   function roleLabel(r) { return String(r || "").split(/\s*,\s*/).map(function (x) { return ROLE_LABEL[x] || (x.charAt(0).toUpperCase() + x.slice(1)); }).join(" + "); }
   var CAN = { entry: ["admin", "ops01", "ops02"], kpi: ["admin", "ops01"], acct: ["admin", "ops01"], admin: ["admin"] };
-  var AREAS = [["dash", "Dashboard"], ["faults", "Charger faults"], ["complaints", "Complaints"], ["incidents", "Incidents"], ["nonsys", "Non-system sales"], ["kpi", "Station KPI & targets"], ["audit", "Audits"], ["caps", "CAP list"], ["inputs", "Bills & expenses"], ["acct", "Accounting"], ["staff", "Station staff & pay"], ["stedit", "Edit station"], ["stdocs", "Station documents"], ["import", "Import sales"]];
+  var AREAS = [["dash", "Dashboard"], ["faults", "Charger faults"], ["complaints", "Complaints"], ["incidents", "Incidents"], ["nonsys", "Non-system sales"], ["kpi", "Station KPI & targets"], ["audit", "Audits"], ["caps", "CAP list"], ["inputs", "Bills & expenses"], ["acct", "Accounting"], ["staff", "Station staff & pay"], ["stedit", "Edit station"], ["stdocs", "Station documents"], ["tech", "Tech Team (maintenance logs)"], ["techapp", "Approve maintenance logs"], ["import", "Import sales"]];
   var VIEW_ONLY = { dash: 1, kpi: 1 };
-  var EDIT_ONLY = { stedit: 1 };
+  var EDIT_ONLY = { stedit: 1, techapp: 1 };
   var KIND_AREA = { faults: "faults", complaints: "complaints", incidents: "incidents", nonsys: "nonsys", bills: "inputs", expenses: "inputs", targets: "inputs", staff: "staff", staffchg: "staff", staffot: "staff", stdocs: "stdocs", csat: "complaints", caps: "caps", customers: "acct", prices: "acct", recurring: "acct", otherinc: "acct", invoices: "acct" };
   function lvl(area) { if (S.role === "admin") return 2; var p = S.data && S.data.perms; return p ? p[area] || 0 : 0; }
-  function can(what) { return what === "admin" ? S.role === "admin" : what === "stctl" ? lvl("dash") >= 1 || lvl("kpi") >= 1 || lvl("staff") >= 1 || lvl("stdocs") >= 1 || lvl("stedit") >= 2 : lvl(what) >= 1; }
+  function can(what) { return what === "admin" ? S.role === "admin" : what === "stctl" ? lvl("dash") >= 1 || lvl("kpi") >= 1 || lvl("staff") >= 1 || lvl("stdocs") >= 1 || lvl("stedit") >= 2 : what === "techtab" ? lvl("tech") >= 1 || lvl("techapp") >= 2 : lvl(what) >= 1; }
   function canEdit(area) { return lvl(area) >= 2; }
   var $ = function (id) { return document.getElementById(id); };
   var S = { token: "", username: "", user: "", role: "", data: null, cfg: null, sales: null, view: "dash", charts: {}, stationTable: "ops", busy: false };
@@ -1515,10 +1529,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       var x = staffState(r, today()); return [esc(r.id), esc(r.name), esc(stName(r.station)), esc(stName(x.station)), esc(x.position || ""), '<span class="num">' + n0(x.salary) + "</span>", fDate(r.start), esc(x.status)]; } };
     if (kind === "targets") return { head: ["ID", "Station", "From", "To", "Monthly target (USD)", "Notes"], row: function (r) {
       return [esc(r.id), esc(stName(r.station)), esc(r.from), r.to ? esc(r.to) : '<span class="muted">open-ended</span>', '<span class="num">' + n0(+r.target || 0) + "</span>", esc(r.notes || "")]; } };
-    if (kind === "bills") return { head: ["ID", "Station", "Billing month", "Invoice", "Invoice date", "kWh billed", "Amount (USD)", "USD / kWh", "Supplier"], row: function (r) {
-      return [esc(r.id), esc(stName(r.station)), esc(r.month), esc(r.invoice), fDate(r.invoiceDate), '<span class="num">' + n0(r.kwh) + "</span>", '<span class="num">' + n0(r.amount) + "</span>", '<span class="num">' + (r.kwh ? (r.amount / r.kwh).toFixed(3) : "—") + "</span>", esc(r.supplier)]; } };
-    if (kind === "expenses") return { head: ["ID", "Month", "Station", "Category", "Amount (USD)", "Vendor / payee", "Reference", "Notes"], row: function (r) {
-      return [esc(r.id), esc(r.month), esc(stName(r.station)), esc(r.category), '<span class="num">' + n0(r.amount) + "</span>", esc(r.vendor), esc(r.ref), '<div class="desc">' + esc(r.notes) + "</div>"]; } };
+    if (kind === "bills") return { head: ["ID", "Station", "Billing month", "Invoice", "Invoice date", "kWh billed", "Amount (USD)", "USD / kWh", "Supplier", "File"], row: function (r) {
+      return [esc(r.id), esc(stName(r.station)), esc(r.month), esc(r.invoice), fDate(r.invoiceDate), '<span class="num">' + n0(r.kwh) + "</span>", '<span class="num">' + n0(r.amount) + "</span>", '<span class="num">' + (r.kwh ? (r.amount / r.kwh).toFixed(3) : "—") + "</span>", esc(r.supplier), fileLink("bills", r)]; } };
+    if (kind === "expenses") return { head: ["ID", "Month", "Station", "Category", "Amount (USD)", "Vendor / payee", "Reference", "Notes", "File"], row: function (r) {
+      return [esc(r.id), esc(r.month), esc(stName(r.station)), esc(r.category), '<span class="num">' + n0(r.amount) + "</span>", esc(r.vendor), esc(r.ref), '<div class="desc">' + esc(r.notes) + "</div>", fileLink("expenses", r)]; } };
     if (kind === "csat") return { head: ["ID", "Station", "Survey date", "Responses", "Satisfied", "CSAT", "Notes"], row: function (r) {
       return [esc(r.id), esc(stName(r.station)), fDate(r.date), '<span class="num">' + n0(r.responses) + "</span>", '<span class="num">' + n0(r.satisfied) + "</span>", '<span class="num">' + pct(div(+r.satisfied, +r.responses)) + "</span>", '<div class="desc">' + esc(r.notes) + "</div>"]; } };
     return { head: ["ID", "Sale date", "Station", "Charger", "Customer type", "Company", "Status", "kWh", "Revenue (KHR)", "Notes"], row: function (r) {
@@ -1542,6 +1556,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var i = S.data.incidents.filter(function (x) { return active(x) && !x.closed; }).length;
     var set = function (id, v, title) { var e = $(id); e.hidden = !v; e.textContent = v; e.title = title; };
     set("cntFaults", f, "open faults"); set("cntComplaints", c, "overdue complaints"); set("cntIncidents", i, "open incidents");
+    set("cntTech", S.data.maint ? S.data.maint.filter(function (x) { return active(x) && (canEdit("techapp") ? x.logStatus === "Submitted" : x.logStatus === "Returned"); }).length : 0, canEdit("techapp") ? "logs waiting for your approval" : "logs returned for correction");
     set("cntCaps", S.data.caps ? S.data.caps.filter(function (x) { return active(x) && capInfo(x).overdue; }).length : 0, "overdue corrective actions");
   }
 
@@ -1577,8 +1592,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       else if (f.t === "charger") input = '<input name="' + f.k + '" list="dlCharger" value="' + esc(v) + '" maxlength="60"><datalist id="dlCharger"></datalist>';
       else if (f.t === "linkI" || f.t === "linkF") input = '<input name="' + f.k + '" list="dl' + f.t + '" value="' + esc(v) + '" maxlength="20" placeholder="' + (f.t === "linkI" ? "I-0001" : "F-0001") + '"><datalist id="dl' + f.t + '"></datalist>';
       else if (f.t === "info") { html += '<div class="' + cls + '" data-info="' + f.k + '"><span class="hint"></span></div>'; return; }
-      else if (f.t === "file") { cls = "f w3" + (rec ? "" : " req");
-        input = (rec && rec.fileName ? '<span class="small">Current file: <a href="#" data-docopen="' + esc(rec.id) + '"><i class="ti ti-file"></i> ' + esc(rec.fileName) + "</a> (" + n0(+rec.fileKb || 0) + " KB) — choose a new file only to replace it</span>" : "") +
+      else if (f.t === "file") { cls = "f w3" + (rec || !f.req ? "" : " req");
+        input = (rec && rec.fileName ? '<span class="small">Current file: <a href="#" data-docopen="' + esc(rec.id) + '" data-dockind="' + esc(kind) + '"><i class="ti ti-file"></i> ' + esc(rec.fileName) + "</a> (" + n0(+rec.fileKb || 0) + " KB) — choose a new file only to replace it</span>" : "") +
           '<input type="file" name="' + f.k + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx">'; }
       else input = '<input name="' + f.k + '" value="' + esc(v) + '" maxlength="200">';
       html += '<label class="' + cls + '" data-fk="' + f.k + '"><span>' + esc(f.l) + "</span>" + input + (f.hint ? '<span class="hint">' + esc(f.hint) + "</span>" : "") + "</label>";
@@ -1654,7 +1669,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (f.when) { var lw = form.querySelector('[data-fk="' + f.k + '"]'); if (lw && lw.hidden) { rec[f.k] = ""; return; } }
       if (f.t === "multi") { var box = form.querySelector('[data-multi="' + f.k + '"]'), mv = [].slice.call(box.querySelectorAll("input[value]:checked")).map(function (x) { return x.value; }).join("; ");
         if (f.req && !mv) missing.push(f.l); rec[f.k] = mv; return; }
-      if (f.t === "file") { var fe = form.elements[f.k]; if (!ED.rec && !(fe && fe.files && fe.files.length)) missing.push(f.l); return; }
+      if (f.t === "file") { var fe = form.elements[f.k]; if (f.req && !ED.rec && !(fe && fe.files && fe.files.length)) missing.push(f.l); return; }
       var e = form.elements[f.k]; var v = e ? String(e.value || "").trim() : "";
       if (f.t === "dt" && v) v = v.replace("T", " ").slice(0, 16);
       if (f.req && !v) missing.push(f.l);
@@ -1693,7 +1708,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       return;
     }
     setSync("busy", "Saving…");
-    var fileEl = ED.kind === "stdocs" ? $("formRec").elements.file : null, fileP = Promise.resolve(null);
+    var fileEl = $("formRec").elements.file || null, fileP = Promise.resolve(null);
     if (fileEl && fileEl.files && fileEl.files[0]) {
       var fl = fileEl.files[0];
       if (fl.size > 10 * 1024 * 1024) { $("recSave").disabled = false; $("recErr").textContent = "The file is " + (fl.size / 1048576).toFixed(1) + " MB. The limit is 10 MB."; setSync("ok", ""); return; }
@@ -1957,6 +1972,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       '<div class="panel" id="permP" style="margin-top:16px"><div class="section-title"><h3 style="margin:0"><i class="ti ti-lock-access"></i> Roles &amp; permissions</h3><div class="inrow"><button class="btn ghost" type="button" id="permAdd"><i class="ti ti-plus"></i> Add role</button><button class="btn ghost" type="button" id="permReset">Undo changes</button><button class="btn" type="button" id="permSave">Save permissions</button></div></div>' +
       '<p class="small muted" style="margin-top:0"><b>View</b> shows the tab; <b>Edit</b> also lets the role add and change records there (Edit includes View). Dashboard and Station KPI are reports, so they only have View. Changes apply when each person\'s page next refreshes (within 3 minutes, or at once with Refresh).</p>' +
       '<div class="tbl-wrap" id="permT"></div><p class="small" id="permMsg" style="margin:8px 0 0"></p></div>' +
+      '<div class="panel" style="margin-top:16px"><div class="section-title"><h3 style="margin:0"><i class="ti ti-folders"></i> Document folders &amp; backup Drive</h3><div class="inrow"><button class="btn ghost" type="button" id="btnFolders">Create station folders</button><button class="btn ghost" type="button" id="btnDocSync">Copy to backup Drive now</button></div></div>' +
+      '<p class="small muted" style="margin-top:0">Files are filed under <b>Documentation</b> next to the Sheet: <b>01. Request and Approval</b> (station documents), <b>02. Bills and Invoices</b> (bill and expense attachments) and <b>03. Maintenance Log</b> (approved maintenance PDFs), one folder per station. Each file is also copied to the backup Drive folder set in Settings &gt; General &gt; <b>Backup Drive folder</b>, and anything missing is copied again every night.</p><p class="small" id="docMsg" style="margin:0"></p></div>' +
       '<div class="grid2" style="margin-top:16px"><div class="panel"><h3>Data safety</h3><p style="margin-top:0">Last backup: <b>' + (lb ? esc(fDT(lb.at)) + "</b> — " + esc(lb.name) : "none yet</b>") + "</p>" +
       '<p class="small muted">Backups are full copies of the Sheet in the “Daily Ops DB – Backups” Drive folder. A backup also runs automatically before an import when the last one is over 24 h old, and weekly once the trigger is installed (see guide). Voided records stay in the Sheet; every create, edit, void and import is written to the Audit_Log tab.</p>' +
       '<p class="small" style="margin:0 0 8px"><b>Sales history:</b> the database keeps the latest ' + (d.archiveYears || 3) + ' years of system sales (the dashboard and KPI can show any period in that window). Older sales move — never deleted — into one archive spreadsheet per year in the <b>Daily Ops DB – Sales Archive</b> folder, checked before anything leaves the database. Hour-by-hour sales are kept for the latest 13 months; older months keep monthly totals per station, weekday and hour for the peak-hour heat map, and the full detail goes to the archive. ' +
@@ -1985,6 +2002,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("btnAddUser").onclick = function () { openUser(null); };
     permsUI();
     var bb = $("btnBackup");
+    var runDoc = function (btn, action, label) { btn.disabled = true; $("docMsg").textContent = label + "…"; api({ action: action }).then(function (j) { btn.disabled = false;
+        var b = j.backup || j; $("docMsg").textContent = (action === "setupFolders" ? j.created + " station folder(s) created. " : "") + (b.skipped ? b.message : b.ok === false ? "Backup: " + b.message : "Backup Drive: " + n0(b.copied || 0) + " file(s) and " + n0(b.folders || 0) + " folder(s) copied."); })
+        .catch(function (e) { btn.disabled = false; $("docMsg").textContent = errText(e); }); };
+    $("btnFolders").onclick = function () { runDoc(this, "setupFolders", "Creating folders"); };
+    $("btnDocSync").onclick = function () { runDoc(this, "syncBackup", "Copying"); };
     if (bb) bb.onclick = function () { bb.disabled = true; bb.textContent = "Backing up…"; api({ action: "backup" }).then(function (j) { S.data.lastBackup = j.backup; renderAdmin(); setSync("ok", "Backup done " + timeNow()); }).catch(function (e) { bb.disabled = false; bb.textContent = "Back up now"; notice(esc(errText(e)), "bad"); }); };
   }
 
@@ -2016,7 +2038,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     fields: [
       { k: "station", l: "Station", t: "station", req: 1 }, { k: "month", l: "Billing month", t: "month", req: 1 }, { k: "supplier", l: "Supplier", t: "text", hint: "e.g. EDC" },
       { k: "invoice", l: "Invoice no.", t: "text" }, { k: "invoiceDate", l: "Invoice date", t: "date" }, { k: "kwh", l: "kWh billed", t: "num", req: 1 },
-      { k: "amount", l: "Amount (USD)", t: "num", req: 1 }, { k: "notes", l: "Notes", t: "long", w: 3 }
+      { k: "amount", l: "Amount (USD)", t: "num", req: 1 }, { k: "file", l: "Attach invoice / bill (PDF or photo, optional — max 10 MB)", t: "file" }, { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
   KINDS.expenses = { label: "Expense", plural: "Operating expenses", list: "expenses", dateField: "month", group: "kpi",
     intro: "Monthly operating expenses per station other than electricity (salaries, rent, internet, repairs…). They reduce the operating margin on the Station KPI tab. One row per station, month and category is enough.",
@@ -2024,7 +2046,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "station", l: "Station", t: "station", req: 1 }, { k: "month", l: "Month", t: "month", req: 1 },
       { k: "category", l: "Category", t: "select", opts: function () { return S.cfg.expCats; }, req: 1, hint: "Staff pay is not entered here: base salaries come from Station control, and overtime, public holidays and bonuses from the Staff extra benefits sub-tab." },
       { k: "amount", l: "Amount (USD)", t: "num", req: 1 }, { k: "vendor", l: "Vendor / payee", t: "text" }, { k: "ref", l: "Reference", t: "text", hint: "Invoice or voucher no." },
-      { k: "notes", l: "Notes", t: "long", w: 3 }
+      { k: "file", l: "Attach invoice / bill (PDF or photo, optional — max 10 MB)", t: "file" }, { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
   var PAYROLL = "Staff payroll", BENEFITS = "Staff extra benefits";   // base salary from Station control; overtime, public holidays and bonuses from Bills & expenses
   var PAY_CATS = [[PAYROLL, 3], [BENEFITS, 4]];
@@ -2073,14 +2095,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "ot", l: "OT hours", t: "num" }, { k: "hol", l: "Public holiday days worked", t: "num" }, { k: "bonus", l: "Bonus / other (USD)", t: "num" }, { k: "notes", l: "Notes", t: "long", w: 3, hint: "What the bonus / other benefit is for" }
     ] };
   KINDS.stdocs = { label: "Station document", plural: "Station approval documents", list: "stdocs", dateField: "issued", group: "stdocs",
-    intro: "Approval documents for each station (EDC, ministry, licences, agreements…). The file is kept in Drive under Station documents / <station>; it opens from here for everyone with the Station documents right.",
+    intro: "Approval documents and requests for each station (EDC, ministry, licences, agreements…). The file is kept in Drive under Documentation / 01. Request and Approval / <station>; it opens from here for everyone with the Station documents right.",
     fields: [
       { k: "station", l: "Station", t: "station", req: 1 }, { k: "docType", l: "Document type", t: "select", req: 1, opts: function () { return S.cfg.docTypes; } },
       { k: "title", l: "Title", t: "text", req: 1, w: 2, hint: "e.g. EDC connection approval 630 kVA" }, { k: "docNo", l: "Document no.", t: "text" }, { k: "issuedBy", l: "Issued by", t: "text" },
       { k: "issued", l: "Issue date", t: "date" }, { k: "expiry", l: "Expiry date", t: "date", hint: "Leave blank if it does not expire" },
-      { k: "file", l: "File (PDF, image, Word or Excel — max 10 MB)", t: "file" }, { k: "notes", l: "Notes", t: "long", w: 3 }
+      { k: "file", l: "File (PDF, image, Word or Excel — max 10 MB)", t: "file", req: 1 }, { k: "notes", l: "Notes", t: "long", w: 3 }
     ],
-    cols: { head: ["ID", "Station", "Type", "Title", "Issued", "Expiry", "File"], row: function (r) { return [esc(r.id), esc(stName(r.station)), esc(r.docType), esc(r.title), r.issued ? fDate(r.issued) : "—", docExpiryChip(r), esc(r.fileName || "")]; } } };
+    cols: { head: ["ID", "Station", "Type", "Title", "Issued", "Expiry", "File"], row: function (r) { return [esc(r.id), esc(stName(r.station)), esc(r.docType), esc(r.title), r.issued ? fDate(r.issued) : "—", docExpiryChip(r), fileLink("stdocs", r)]; } } };
   KINDS.targets = { label: "Sales target", plural: "Monthly sales targets", list: "targets", dateField: "from", group: "kpi",
     intro: "Revenue target per station per month (USD), used by KPI C2 \u201cRevenue vs target\u201d. One row can cover a range of months; leave \u201cTo month\u201d empty to keep it going. Months with no row here use the station\u2019s default target in the Stations tab (column Q). Rows for the same station can\u2019t overlap.",
     fields: [
@@ -2948,9 +2970,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var d = daysBetween(today(), r.expiry);
     return d < 0 ? '<span class="chip bad">Expired ' + fDate(r.expiry) + "</span>" : d <= 60 ? '<span class="chip warn">Expires ' + fDate(r.expiry) + " (" + d + " d)</span>" : '<span class="chip ok">Valid to ' + fDate(r.expiry) + "</span>";
   }
-  function openDocFile(id) {
+  function fileLink(kind, r) { return r.fileId ? '<a href="#" data-docopen="' + esc(r.id) + '" data-dockind="' + kind + '" title="' + esc(r.fileName) + '"><i class="ti ti-paperclip"></i> Open</a>' : '<span class="muted">—</span>'; }
+  function openDocFile(id, kind) {
     var w = window.open("", "_blank"); if (w) w.document.write("<p style=\"font-family:Arial;padding:20px\">Opening document…</p>");
-    api({ action: "docFile", id: id }).then(function (j) {
+    api({ action: "docFile", id: id, kind: kind || "stdocs" }).then(function (j) {
       var bin = atob(j.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([u8], { type: j.mime }));
       if (/^(application\/pdf|image\/)/.test(j.mime) && w) w.location.href = url;
@@ -2958,7 +2981,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }).catch(function (e) { if (w) w.close(); notice(errText(e), "bad"); });
   }
-  document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("[data-docopen]"); if (!a) return; ev.preventDefault(); ev.stopPropagation(); openDocFile(a.getAttribute("data-docopen")); });
+  document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("[data-docopen]"); if (!a) return; ev.preventDefault(); ev.stopPropagation(); openDocFile(a.getAttribute("data-docopen"), a.getAttribute("data-dockind")); });
   function drawStCtl() {
     var body = $("scBody"), s = S.cfg.stById[SC.id]; if (!s) { body.innerHTML = '<p class="muted">No stations.</p>'; return; }
     var dl = function (rows) { return '<dl class="sc-dl">' + rows.filter(Boolean).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>"; };
@@ -3044,7 +3067,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         '<p class="small muted" style="margin:6px 0 10px">' + docs.length + " document" + (docs.length === 1 ? "" : "s") + (exp ? ' · <b style="color:var(--crit)">' + exp + " expired</b>" : "") + (soonD ? " · " + soonD + " expiring within 60 days" : "") + "</p>" +
         (docs.length ? '<div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Title</th><th>Document no.</th><th>Issued by</th><th>Issued</th><th>Expiry</th><th class="noprint">File</th></tr></thead><tbody>' +
           docs.map(function (d) { return '<tr class="click" data-open="stdocs" data-id="' + esc(d.id) + '"><td>' + esc(d.docType) + "</td><td><b>" + esc(d.title) + "</b>" + (d.notes ? '<div class="small muted">' + esc(d.notes) + "</div>" : "") + "</td><td>" + esc(d.docNo || "—") + "</td><td>" + esc(d.issuedBy || "—") + "</td><td>" + (d.issued ? fDate(d.issued) : "—") + "</td><td>" + docExpiryChip(d) +
-            '</td><td class="noprint"><a href="#" data-docopen="' + esc(d.id) + '"><i class="ti ti-file"></i> Open</a></td></tr>'; }).join("") + "</tbody></table></div>"
+            '</td><td class="noprint"><a href="#" data-docopen="' + esc(d.id) + '" data-dockind="stdocs"><i class="ti ti-file"></i> Open</a></td></tr>'; }).join("") + "</tbody></table></div>"
           : '<p class="muted">No approval documents submitted for this station yet.</p>') + "</div>";
     }
     // commercial / partner
@@ -3856,6 +3879,239 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     return ck.map(function (it) { var an = a.answers[it.no] || {}, ev = EVAL[an.e]; return { it: it, code: an.e || "", e: ev ? ev[0] : "", pts: ev ? ev[1] : "", r: an.r || "" }; });
   }
   function bandColor(b) { return !b ? "#667085" : b[2] === "G" ? "#1e7b4a" : b[2] === "A" ? "#b26a00" : "#b42318"; }
+  /* ---------------- Tech Team: monthly maintenance log per station (VET EV Monthly Maintenance Checklist) ---------------- */
+  var TT = { editing: null, filt: { station: "*", month: "", status: "all" } };
+  var MT_OVERALL = [["PASSED", "PASSED / ធម្មតា", "ok"], ["NEEDS REPAIR", "NEEDS REPAIR / ត្រូវជួសជុល", "warn"], ["OUT OF SERVICE", "OUT OF SERVICE / អាក្រក់", "bad"]];
+  var H2C_URL = "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", JSPDF_URL = "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";
+  function loadScript(url, test) {
+    if (test()) return Promise.resolve();
+    return new Promise(function (res, rej) { var sc = document.createElement("script"); sc.src = url; sc.onload = function () { test() ? res() : rej(new Error(url)); }; sc.onerror = function () { rej(new Error(url)); }; document.head.appendChild(sc); });
+  }
+  function fMonth(m) { if (!/^\d{4}-\d{2}$/.test(String(m || ""))) return String(m || ""); return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m.slice(5) - 1] + " " + m.slice(0, 4); }
+  function mtChargers(st) { return (S.data.chargers || []).filter(function (c) { return c[0] === st && c[2] !== false; }).map(function (c) { return c[1]; }); }
+  function mtEditable(m) {
+    if (!m || !canEdit("tech")) return false;
+    if (!m.id) return true;
+    return active(m) && (m.logStatus === "Draft" || m.logStatus === "Returned");
+  }
+  function mtStatusChip(m) {
+    if (!active(m)) return '<span class="chip idle">Void</span>';
+    var c = { Draft: "idle", Submitted: "warn", Returned: "bad", Approved: "ok" }[m.logStatus] || "idle";
+    return '<span class="chip ' + c + '">' + esc(m.logStatus === "Submitted" ? "Waiting approval" : m.logStatus) + "</span>";
+  }
+  function mtOverallChip(o) { var x = MT_OVERALL.filter(function (k) { return k[0] === o; })[0]; return x ? '<span class="chip ' + x[2] + '">' + esc(o) + "</span>" : '<span class="muted">—</span>'; }
+  function mtCount(m) { var p = 0, f = 0, b = 0; (S.data.maintChecklist || []).forEach(function (it) { var a = m.answers[it.id] || {}; if (a.r === "P") p++; else if (a.r === "F") f++; else b++; }); return { p: p, f: f, b: b }; }
+  function renderTech() { if (TT.editing) renderTechEditor(); else renderTechList(); }
+  function renderTechList() {
+    var el = $("v-tech"), f = TT.filt, logs = S.data.maint || [], mon = f.month || todayD().slice(0, 7);
+    el.innerHTML = '<div class="section-title"><h2><i class="ti ti-tool"></i> Tech Team — monthly maintenance logs</h2><div class="inrow noprint">' +
+      (canEdit("tech") ? '<button class="btn" type="button" id="mtNew"><i class="ti ti-plus"></i> New maintenance log</button>' : "") + "</div></div>" +
+      '<p class="muted" style="margin-top:0">One checklist per station each month (VET EV Monthly Maintenance Checklist), listing the chargers that were checked. The technician saves a draft, then submits it to the Head of Technical Support, who approves it or returns it with a comment. Approved logs are filed as PDF in Documentation / 03. Maintenance Log / &lt;station&gt; / &lt;month&gt;.</p>' +
+      '<div class="panel tools noprint"><label class="f"><span>Station</span><select id="mtFs">' + stationOptions(true) + '</select></label><label class="f"><span>Month</span><input type="month" id="mtFm" value="' + esc(mon) + '"></label>' +
+      '<label class="f"><span>Status</span><select id="mtFt"><option value="all">All active</option><option value="Draft">Draft</option><option value="Submitted">Waiting approval</option><option value="Returned">Returned</option><option value="Approved">Approved</option><option value="void">Void</option></select></label></div>' +
+      '<div class="kpis" id="mtTiles" style="margin-top:12px"></div><div class="panel" style="margin-top:12px" id="mtCov"></div><div class="tbl-wrap" id="mtT" style="margin-top:12px"></div>';
+    $("mtFs").value = f.station; $("mtFt").value = f.status;
+    $("mtFs").onchange = function () { f.station = this.value; renderTechList(); };
+    $("mtFm").onchange = function () { f.month = this.value; renderTechList(); };
+    $("mtFt").onchange = function () { f.status = this.value; renderTechList(); };
+    if ($("mtNew")) $("mtNew").onclick = function () { openMaint(null); };
+    var inMonth = logs.filter(function (m) { return active(m) && m.month === mon; });
+    var allSt = S.data.stations.filter(function (st) { return st.active; });
+    var done = {}, any = {}; inMonth.forEach(function (m) { any[m.station] = m; if (m.logStatus === "Approved" || m.logStatus === "Submitted") done[m.station] = m; });
+    var waiting = logs.filter(function (m) { return active(m) && m.logStatus === "Submitted"; }).length, returned = logs.filter(function (m) { return active(m) && m.logStatus === "Returned"; }).length;
+    var bad = inMonth.filter(function (m) { return m.overall === "NEEDS REPAIR" || m.overall === "OUT OF SERVICE"; }).length;
+    $("mtTiles").innerHTML = [
+      kpi("Stations maintained", n0(Object.keys(done).length) + " / " + n0(allSt.length), fMonth(mon) + " · submitted or approved", null, "", Object.keys(done).length >= allSt.length && allSt.length ? "g" : "a"),
+      kpi("Waiting approval", n0(waiting), "for the Head of Technical Support", null, "", waiting ? "a" : "plain"),
+      kpi("Returned", n0(returned), "to be corrected by the technician", null, "", returned ? "r" : "plain"),
+      kpi("Need repair / out of service", n0(bad), fMonth(mon), null, "", bad ? "r" : "g")
+    ].join("");
+    $("mtCov").innerHTML = '<h3 style="margin-top:0">Coverage — ' + esc(fMonth(mon)) + '</h3><div class="tbl-wrap"><table><thead><tr><th>Station</th><th class="num">Chargers</th><th>Log</th><th>Status</th><th>Overall</th></tr></thead><tbody>' +
+      allSt.filter(function (st) { return f.station === "*" || st.id === f.station; }).map(function (st) {
+        var m = any[st.id];
+        return "<tr><td>" + esc(st.id + " · " + st.short) + '</td><td class="num">' + mtChargers(st.id).length + "</td><td>" + (m ? '<a href="#" data-mtopen="' + esc(m.id) + '">' + esc(m.id) + "</a>" : '<span class="muted">not started</span>') + "</td><td>" + (m ? mtStatusChip(m) : '<span class="chip idle">To do</span>') + "</td><td>" + (m ? mtOverallChip(m.overall) : "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+    $("mtCov").querySelectorAll("[data-mtopen]").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); openMaint(a.getAttribute("data-mtopen")); }; });
+    var list = logs.filter(function (m) {
+      if (f.station !== "*" && m.station !== f.station) return false;
+      if (f.month && m.month !== f.month) return false;
+      if (f.status === "void") return !active(m);
+      if (!active(m)) return false;
+      return f.status === "all" || m.logStatus === f.status;
+    }).sort(function (p, q) { return p.date < q.date ? 1 : p.date > q.date ? -1 : (p.id < q.id ? 1 : -1); });
+    $("mtT").innerHTML = '<table><thead><tr><th>ID</th><th>Station</th><th>Month</th><th>Date</th><th>Prepared by</th><th class="num">Pass</th><th class="num">Fail</th><th>Overall</th><th>Status</th><th>Approved by</th><th>PDF</th></tr></thead><tbody>' +
+      (list.length ? list.map(function (m) {
+        return '<tr class="click' + (active(m) ? "" : " void") + '" data-mt="' + esc(m.id) + '"><td>' + esc(m.id) + "</td><td>" + esc(stName(m.station)) + "</td><td>" + esc(fMonth(m.month)) + "</td><td>" + fDate(m.date) + "</td><td>" + esc(m.technician) +
+          '</td><td class="num">' + n0(m.passed) + '</td><td class="num">' + n0(m.failed) + "</td><td>" + mtOverallChip(m.overall) + "</td><td>" + mtStatusChip(m) + "</td><td>" + esc(m.logStatus === "Approved" ? m.reviewedBy : "—") + "</td><td>" +
+          (m.pdfId ? '<a href="#" data-docopen="' + esc(m.id) + '" data-dockind="maint"><i class="ti ti-file-type-pdf"></i> Open</a>' : '<span class="muted">—</span>') + "</td></tr>";
+      }).join("") : '<tr><td colspan="11" class="muted">No maintenance logs match.</td></tr>') + "</tbody></table>";
+    $("mtT").querySelectorAll("[data-mt]").forEach(function (tr) { tr.onclick = function (ev) { if (ev.target.closest("[data-docopen]")) return; openMaint(tr.getAttribute("data-mt")); }; });
+  }
+  function openMaint(id) {
+    var src = id ? (S.data.maint || []).filter(function (m) { return m.id === id; })[0] : null;
+    if (id && !src) { notice("Log " + esc(id) + " was not found. Select Refresh.", "bad"); return; }
+    TT.editing = src ? JSON.parse(JSON.stringify(src)) : { id: "", station: TT.filt.station !== "*" ? TT.filt.station : "", chargers: "", date: todayD(), location: "", model: "", firmware: "", technician: S.user, finish: "", answers: {}, overall: "", corrective: "", logStatus: "Draft", status: "Active" };
+    if (!src && TT.editing.station) mtDefaults(TT.editing);
+    TT.dirty = false; TT.err = ""; renderTechEditor(); window.scrollTo(0, 0);
+  }
+  function mtDefaults(m) {
+    var s = S.cfg.stById[m.station] || {}; if (!m.location) m.location = s.province || s.name || "";
+    if (!m.chargers) m.chargers = mtChargers(m.station).join(", ");   // all chargers ticked by default
+    var last = (S.data.maint || []).filter(function (x) { return active(x) && x.station === m.station && x.id !== m.id; }).sort(function (p, q) { return p.date < q.date ? 1 : -1; })[0];
+    if (last) { if (!m.model) m.model = last.model; if (!m.firmware) m.firmware = last.firmware; }
+  }
+  function closeMaint() { if (TT.dirty && !confirm("Leave without saving your changes to this log?")) return; TT.editing = null; TT.dirty = false; renderTechList(); }
+  function renderTechEditor() {
+    var m = TT.editing, el = $("v-tech"), ed = mtEditable(m), dis = ed ? "" : " disabled", ck = S.data.maintChecklist || [], cnt = mtCount(m);
+    var canReview = canEdit("techapp") && active(m) && m.logStatus === "Submitted";
+    var chs = m.station ? mtChargers(m.station) : [], picked = String(m.chargers || "").split(",").map(function (x) { return x.trim(); }).filter(String);
+    picked.forEach(function (c) { if (chs.indexOf(c) < 0) chs.push(c); });
+    var h = '<div class="section-title"><h2><i class="ti ti-tool"></i> ' + (m.id ? "Maintenance log " + esc(m.id) + " — " + esc(stName(m.station)) + " · " + esc(fMonth(m.month)) : "New maintenance log") + " " + (m.id ? mtStatusChip(m) : "") + "</h2>" +
+      '<div class="inrow noprint"><button class="btn ghost" type="button" id="mtBack"><i class="ti ti-arrow-left"></i> Back to list</button>' +
+      (m.id ? '<button class="btn ghost" type="button" id="mtPrint"><i class="ti ti-printer"></i> Print</button>' : "") +
+      (m.pdfId ? '<a class="btn ghost" href="#" data-docopen="' + esc(m.id) + '" data-dockind="maint"><i class="ti ti-file-type-pdf"></i> Filed PDF</a>' : "") +
+      (m.id && S.role === "admin" ? '<button class="btn ghost" type="button" id="mtVoid">' + (active(m) ? "Void" : "Restore") + "</button>" : "") + "</div></div>";
+    if (m.logStatus === "Returned" && m.reviewComment) h += '<div class="notice bad"><b>Returned by ' + esc(m.reviewedBy) + " on " + esc(m.reviewedOn) + ":</b> " + esc(m.reviewComment) + "</div>";
+    if (m.logStatus === "Submitted") h += '<div class="notice info">Prepared and submitted by ' + esc(m.submittedBy) + " on " + esc(m.submittedOn) + ". Waiting for the Head of Technical Support." + (canReview ? " Review it below." : "") + "</div>";
+    if (m.logStatus === "Approved") h += '<div class="notice ok">Approved by ' + esc(m.reviewedBy) + " on " + esc(m.reviewedOn) + (m.reviewComment ? " — " + esc(m.reviewComment) : "") + ". The PDF is filed in 03. Maintenance Log.</div>";
+    h += '<div class="panel"><h3>VET EV MONTHLY MAINTENANCE CHECKLIST <span class="muted small">បញ្ជីត្រួតពិនិត្យ និងថែទាំស្ថានីយសាកថាមពលអគ្គិសនីប្រចាំខែ</span></h3><div class="form">' +
+      '<label class="f req"><span>Station ID / ឈ្មោះស្ថានីយ</span><select data-m="station"' + dis + ">" + stationOptions(false) + "</select></label>" +
+      '<label class="f req"><span>Date / កាលបរិច្ឆេទ</span><input type="date" data-m="date" value="' + esc(m.date) + '"' + dis + "></label>" +
+      '<label class="f"><span>Location / ទីតាំង</span><input data-m="location" maxlength="200" value="' + esc(m.location) + '"' + dis + "></label>" +
+      '<label class="f"><span>Model / ម៉ូឌែល</span><input data-m="model" maxlength="300" placeholder="e.g. 120 kW DC; list each model if they differ" value="' + esc(m.model) + '"' + dis + "></label>" +
+      '<label class="f"><span>Firmware / សូហ្វវែរ</span><input data-m="firmware" maxlength="300" value="' + esc(m.firmware) + '"' + dis + "></label>" +
+      '<label class="f req"><span>Prepared by (Technical personnel) / រៀបចំដោយ</span><input data-m="technician" maxlength="80" value="' + esc(m.technician) + '"' + dis + "></label>" +
+      '<label class="f"><span>Finish time / ម៉ោងបញ្ចប់</span><input type="time" data-m="finish" value="' + esc(m.finish) + '"' + dis + "></label>" +
+      '<div class="f w3 req"><span>Chargers checked</span><div class="multi" id="mtCh">' + (chs.length ? chs.map(function (c) { return '<label><input type="checkbox" value="' + esc(c) + '"' + (picked.indexOf(c) >= 0 ? " checked" : "") + dis + "> " + esc(c) + "</label>"; }).join("") : '<span class="muted small">' + (m.station ? "No chargers listed for this station in the Chargers tab." : "Choose the station first.") + "</span>") + "</div></div></div></div>";
+    h += '<div class="mt-safety"><b>⚠️ Mandatory Safety Precaution / វិធានការសុវត្ថិភាព:</b> Ensure breaker is switched OFF &amp; LOTO applied before touching internal parts. (ត្រូវបិទកុងតាក់ភ្លើងដើម Breaker និងបិទស្លាកសញ្ញាសុវត្ថិភាព LOTO មុនពេលប៉ះពាល់ផ្នែកខាងក្នុង)</div>';
+    var secs = []; ck.forEach(function (it) { if (!secs.length || secs[secs.length - 1].name !== it.section) secs.push({ name: it.section, items: [] }); secs[secs.length - 1].items.push(it); });
+    h += '<div class="panel"><div class="section-title"><h3 style="margin:0">Checklist <span class="muted small" id="mtCnt">' + cnt.p + " pass · " + cnt.f + " fail · " + cnt.b + " to do</span></h3>" +
+      (ed ? '<div class="inrow noprint"><button class="btn ghost small" type="button" id="mtAllP">Mark unanswered as Pass</button></div>' : "") + '</div><table class="mt-tbl nosort"><thead><tr><th style="width:52px">Done</th><th style="width:70px">ID</th><th>Task / ភារកិច្ច</th><th>Standard &amp; Description / លក្ខខណ្ឌស្តង់ដារពិនិត្យ</th><th style="width:110px">Result</th><th style="width:22%">Remarks</th></tr></thead><tbody>' +
+      secs.map(function (sec) {
+        return '<tr class="sec"><td colspan="6">' + esc(sec.name) + "</td></tr>" + sec.items.map(function (it) {
+          var a = m.answers[it.id] || {};
+          return '<tr data-it="' + esc(it.id) + '"><td class="c"><input type="checkbox" data-d' + (a.d ? " checked" : "") + dis + "></td><td><b>" + esc(it.id) + "</b></td><td><b>" + esc(it.task) + '</b><div class="km">' + esc(it.taskKm) + "</div></td><td>" + esc(it.std) + '<div class="km">' + esc(it.stdKm) + "</div></td>" +
+            '<td><div class="pf"><label class="' + (a.r === "P" ? "on-p" : "") + '"><input type="radio" name="r_' + esc(it.id) + '" value="P"' + (a.r === "P" ? " checked" : "") + dis + '>P</label><label class="' + (a.r === "F" ? "on-f" : "") + '"><input type="radio" name="r_' + esc(it.id) + '" value="F"' + (a.r === "F" ? " checked" : "") + dis + ">F</label></div></td>" +
+            '<td><input data-rm maxlength="300" style="width:100%" value="' + esc(a.m || "") + '"' + dis + "></td></tr>";
+        }).join("");
+      }).join("") + "</tbody></table></div>";
+    h += '<div class="panel" style="margin-top:12px"><h3>Overall Status / ស្ថានភាពរួម</h3><div class="mt-overall">' + MT_OVERALL.map(function (o) { return '<label><input type="radio" name="mtOverall" value="' + o[0] + '"' + (m.overall === o[0] ? " checked" : "") + dis + "> " + esc(o[1]) + "</label>"; }).join("") + "</div>" +
+      '<label class="f" style="margin-top:10px"><span>Corrective Actions / ចំណាត់ការ <span class="muted small">(parts replaced or issues to follow up — កត់ត្រាគ្រឿងបន្លាស់ដែលបានផ្លាស់ប្តូរ ឬបញ្ហាដែលត្រូវដោះស្រាយបន្ត)</span></span><textarea data-m="corrective" rows="3" maxlength="3000"' + dis + ">" + esc(m.corrective) + "</textarea></label></div>";
+    if (ed) h += '<div class="inrow noprint" style="margin-top:14px;justify-content:flex-end"><span class="err" id="mtErr">' + esc(TT.err || "") + '</span><button class="btn ghost" type="button" id="mtSave">Save draft</button><button class="btn" type="button" id="mtSubmit"><i class="ti ti-send"></i> Submit to Head of Technical Support</button></div>';
+    if (canReview) h += '<div class="panel noprint" style="margin-top:14px;border-color:var(--accent)"><h3 style="margin-top:0"><i class="ti ti-user-check"></i> Review by Head of Technical Support</h3>' +
+      '<label class="f"><span>Comment (required when returning)</span><textarea id="mtRvC" rows="2" maxlength="1000"></textarea></label>' +
+      '<div class="inrow" style="margin-top:10px;justify-content:flex-end"><span class="err" id="mtRvErr"></span><button class="btn ghost" type="button" id="mtReturn"><i class="ti ti-arrow-back-up"></i> Return to technician</button><button class="btn" type="button" id="mtApprove"><i class="ti ti-check"></i> Approve &amp; file PDF</button></div></div>';
+    el.innerHTML = h;
+    var stSel = el.querySelector('[data-m="station"]'); stSel.value = m.station || "";
+    $("mtBack").onclick = closeMaint;
+    if ($("mtPrint")) $("mtPrint").onclick = function () { printMaint(m); };
+    if ($("mtVoid")) $("mtVoid").onclick = function () {
+      var restore = !active(m), why = restore ? "" : prompt("Reason for voiding " + m.id + ":"); if (!restore && !why) return;
+      api({ action: "voidMaint", id: m.id, restore: restore, reason: why }).then(function (j) { mtUpsert(j.log); TT.editing = null; renderTechList(); }).catch(function (e) { notice(errText(e), "bad"); });
+    };
+    if (!ed) { mtReviewWire(m); return; }
+    el.querySelectorAll("[data-m]").forEach(function (inp) {
+      inp.onchange = function () { var k = inp.getAttribute("data-m"); m[k] = inp.value; TT.dirty = true;
+        if (k === "station") { m.chargers = ""; m.location = ""; m.model = ""; m.firmware = ""; mtDefaults(m); renderTechEditor(); } };
+    });
+    el.querySelectorAll("tr[data-it]").forEach(function (tr) {
+      var id = tr.getAttribute("data-it"), get = function () { return (m.answers[id] = m.answers[id] || { d: false, r: "", m: "" }); };
+      tr.querySelector("[data-d]").onchange = function () { get().d = this.checked; TT.dirty = true; };
+      tr.querySelectorAll('input[type="radio"]').forEach(function (r) { r.onchange = function () { var a = get(); a.r = r.value; a.d = true; TT.dirty = true; renderTechEditor(); }; });
+      tr.querySelector("[data-rm]").onchange = function () { get().m = this.value; TT.dirty = true; };
+    });
+    el.querySelectorAll("#mtCh input").forEach(function (cb) { cb.onchange = function () { m.chargers = Array.prototype.filter.call(el.querySelectorAll("#mtCh input"), function (x) { return x.checked; }).map(function (x) { return x.value; }).join(", "); TT.dirty = true; }; });
+    el.querySelectorAll('input[name="mtOverall"]').forEach(function (r) { r.onchange = function () { m.overall = r.value; TT.dirty = true; }; });
+    if ($("mtAllP")) $("mtAllP").onclick = function () { ck.forEach(function (it) { var a = m.answers[it.id] = m.answers[it.id] || { d: false, r: "", m: "" }; if (!a.r) { a.r = "P"; a.d = true; } }); TT.dirty = true; renderTechEditor(); };
+    $("mtSave").onclick = function () { saveMaint(false); };
+    $("mtSubmit").onclick = function () { saveMaint(true); };
+  }
+  function mtUpsert(log) { var L = S.data.maint = S.data.maint || [], i = L.map(function (x) { return x.id; }).indexOf(log.id); if (i >= 0) L[i] = log; else L.push(log); updateCounts(); }
+  function saveMaint(submit) {
+    var m = TT.editing;
+    if (submit && !confirm("Submit the " + (stName(m.station) || "station") + " log to the Head of Technical Support? You can't change it unless it is returned.")) return;
+    $("mtSave").disabled = $("mtSubmit").disabled = true; $("mtErr").textContent = "";
+    var body = JSON.parse(JSON.stringify(m)); body.submit = !!submit;
+    api({ action: "saveMaint", log: body }).then(function (j) {
+      mtUpsert(j.log); TT.dirty = false;
+      if (submit) { TT.editing = null; notice("Maintenance log " + j.log.id + " submitted to the Head of Technical Support.", "ok"); renderTechList(); }
+      else { TT.editing = JSON.parse(JSON.stringify(j.log)); notice("Draft " + j.log.id + " saved.", "ok"); renderTechEditor(); }
+    }).catch(function (e) { TT.err = errText(e); $("mtSave").disabled = $("mtSubmit").disabled = false; $("mtErr").textContent = TT.err; });
+  }
+  function mtReviewWire(m) {
+    if (!$("mtApprove")) return;
+    var busy = function (b) { $("mtApprove").disabled = $("mtReturn").disabled = b; };
+    $("mtReturn").onclick = function () {
+      var c = $("mtRvC").value.trim(); if (!c) { $("mtRvErr").textContent = "Write what needs fixing."; return; }
+      busy(true); api({ action: "reviewMaint", id: m.id, updated: m.updated, decision: "return", comment: c }).then(function (j) { mtUpsert(j.log); TT.editing = null; notice(m.id + " returned to the technician.", "ok"); renderTechList(); })
+        .catch(function (e) { busy(false); $("mtRvErr").textContent = errText(e); });
+    };
+    $("mtApprove").onclick = function () {
+      busy(true); $("mtRvErr").textContent = "Making the PDF…";
+      var c = $("mtRvC").value.trim(), draft = JSON.parse(JSON.stringify(m)); draft.logStatus = "Approved"; draft.reviewedBy = S.user; draft.reviewedOn = nowStr(); draft.reviewComment = c;
+      maintPdf(draft).then(function (b64) { $("mtRvErr").textContent = "Filing…"; return api({ action: "reviewMaint", id: m.id, updated: m.updated, decision: "approve", comment: c, pdf: { data: b64 } }); })
+        .then(function (j) { mtUpsert(j.log); TT.editing = null; notice(m.id + " approved and filed in 03. Maintenance Log.", "ok"); renderTechList(); })
+        .catch(function (e) { busy(false); $("mtRvErr").textContent = errText(e); });
+    };
+  }
+  function maintReportHtml(m) {
+    var s = S.cfg.stById[m.station] || {}, ck = S.data.maintChecklist || [], cnt = mtCount(m);
+    var secs = []; ck.forEach(function (it) { if (!secs.length || secs[secs.length - 1].name !== it.section) secs.push({ name: it.section, items: [] }); secs[secs.length - 1].items.push(it); });
+    var ov = function (k) { return (m.overall === k ? "☑" : "☐") + " "; };
+    return '<div class="rep">' +
+      '<div class="rep-head"><div class="rep-logo"><img src="' + VET_LOGO + '" alt="VET Energy"></div><div class="rep-title" style="font-size:16px">VET EV MONTHLY<br>MAINTENANCE CHECKLIST</div><div class="rep-code">Log no. ' + esc(m.id || "—") + "<br>" + esc(fMonth(m.month || String(m.date).slice(0, 7))) + "<br>" + esc(m.logStatus === "Approved" ? "APPROVED" : String(m.logStatus).toUpperCase()) + "</div></div>" +
+      '<p style="text-align:center;margin:6px 0 8px;font-weight:600">បញ្ជីត្រួតពិនិត្យ និងថែទាំស្ថានីយសាកថាមពលអគ្គិសនីប្រចាំខែ (VET EV)</p>' +
+      '<table class="rep-info"><tr><th>Station ID / ឈ្មោះស្ថានីយ</th><td>' + esc(m.station + " · " + (s.name || "")) + "</td><th>Date / កាលបរិច្ឆេទ</th><td>" + fDate(m.date) + "</td></tr>" +
+      "<tr><th>Location / ទីតាំង</th><td>" + esc(m.location || "—") + "</td><th>Prepared by / រៀបចំដោយ</th><td>" + esc(m.technician) + "</td></tr>" +
+      "<tr><th>Chargers checked</th><td>" + esc(m.chargers || "—") + "</td><th>Model / ម៉ូឌែល</th><td>" + esc(m.model || "—") + "</td></tr>" +
+      "<tr><th>Firmware / សូហ្វវែរ</th><td>" + esc(m.firmware || "—") + "</td><th>Finish time / ម៉ោងបញ្ចប់</th><td>" + esc(m.finish || "—") + "</td></tr></table>" +
+      '<div class="rep-box" style="margin-top:8px;background:#fff4e5"><b>⚠️ Mandatory Safety Precaution / វិធានការសុវត្ថិភាព:</b> Ensure breaker is switched OFF &amp; LOTO applied before touching internal parts. (ត្រូវបិទកុងតាក់ភ្លើងដើម Breaker និងបិទស្លាកសញ្ញាសុវត្ថិភាព LOTO មុនពេលប៉ះពាល់ផ្នែកខាងក្នុង)</div>' +
+      secs.map(function (sec) {
+        return "<h2>" + esc(sec.name) + '</h2><table class="rep-t fixed"><colgroup><col style="width:7%"><col style="width:10%"><col style="width:26%"><col style="width:33%"><col style="width:8%"><col style="width:16%"></colgroup><thead><tr><th>Done</th><th>ID</th><th>Task / ភារកិច្ច</th><th>Standard &amp; Description</th><th>Result</th><th>Remarks</th></tr></thead><tbody>' +
+          sec.items.map(function (it) { var a = m.answers[it.id] || {};
+            return '<tr><td class="n">' + (a.d ? "☑" : "☐") + "</td><td><b>" + esc(it.id) + "</b></td><td><b>" + esc(it.task) + "</b><br>" + esc(it.taskKm) + "</td><td>" + esc(it.std) + "<br>" + esc(it.stdKm) + '</td><td class="n" style="font-weight:700;color:' + (a.r === "P" ? "#1e7b4a" : a.r === "F" ? "#b42318" : "#999") + '">' + (a.r === "P" ? "PASS" : a.r === "F" ? "FAIL" : "—") + "</td><td>" + esc(a.m || "") + "</td></tr>"; }).join("") + "</tbody></table>";
+      }).join("") +
+      '<table class="rep-info" style="margin-top:12px"><tr><th>Overall Status / ស្ថានភាពរួម</th><td colspan="3">' + ov("PASSED") + "PASSED / ធម្មតា &nbsp; " + ov("NEEDS REPAIR") + "NEEDS REPAIR / ត្រូវជួសជុល &nbsp; " + ov("OUT OF SERVICE") + "OUT OF SERVICE / អាក្រក់ &nbsp; <b>(" + cnt.p + " pass · " + cnt.f + " fail)</b></td></tr>" +
+      "<tr><th>Corrective Actions / ចំណាត់ការ</th><td colspan=\"3\">" + (m.corrective ? esc(m.corrective) : "—") + "</td></tr>" +
+      "<tr><th>Prepared by / រៀបចំដោយ<br><span style=\"font-weight:400\">Technical personnel</span></th><td>" + esc(m.technician) + (m.submittedOn ? "<br><span style=\"font-size:9.5px\">Submitted " + esc(m.submittedOn) + "</span>" : "") + "</td><th>Approved by / អនុម័តដោយ<br><span style=\"font-weight:400\">Head of Technical Support</span></th><td>" + (m.logStatus === "Approved" ? esc(m.reviewedBy) + (m.reviewedOn ? "<br><span style=\"font-size:9.5px\">Approved " + esc(m.reviewedOn) + "</span>" : "") : '<span style="color:#999">not yet approved</span>') + "</td></tr>" +
+      (m.reviewComment ? '<tr><th>Head of Technical Support comment</th><td colspan="3">' + esc(m.reviewComment) + "</td></tr>" : "") + "</table>" +
+      '<p class="rep-foot">Generated ' + esc(nowStr()) + " by " + esc(S.user) + " from the VET-ENERGY Daily Operation Record · " + esc(m.id || "") + "</p></div>";
+  }
+  function printMaint(m) {
+    $("printArea").innerHTML = maintReportHtml(m);
+    document.body.classList.add("printing");
+    var done = function () { document.body.classList.remove("printing"); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    setTimeout(function () { window.print(); setTimeout(done, 500); }, 80);
+  }
+  /* PDF made in the browser (keeps the Khmer text exactly as shown), A4 portrait, split across pages */
+  function maintPdf(m) {
+    return loadScript(H2C_URL, function () { return !!window.html2canvas; }).then(function () { return loadScript(JSPDF_URL, function () { return !!(window.jspdf && window.jspdf.jsPDF); }); }).then(function () {
+      var box = document.createElement("div"); box.className = "mt-pdf"; box.innerHTML = maintReportHtml(m); document.body.appendChild(box);
+      // page breaks only between table rows and blocks, never through a row
+      var top0 = box.getBoundingClientRect().top, cuts = [];
+      box.querySelectorAll("tbody tr").forEach(function (e) { cuts.push(e.getBoundingClientRect().bottom - top0); });   // after a row
+      box.querySelectorAll("h2, .rep-box, table.rep-info").forEach(function (e) { cuts.push(e.getBoundingClientRect().top - top0 - 2); });   // before a heading or block, never just after it
+      var boxH = box.offsetHeight;
+      return window.html2canvas(box, { scale: 2, backgroundColor: "#ffffff", useCORS: true }).then(function (canvas) {
+        box.remove();
+        var k = canvas.height / boxH; cuts = cuts.map(function (c) { return Math.round(c * k); }).sort(function (a, b) { return a - b; });
+        var pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+        var pw = 210, ph = 297, mg = 8, w = pw - 2 * mg, pxPerMm = canvas.width / w, pageH = Math.floor((ph - 2 * mg) * pxPerMm), y = 0, first = true;
+        while (y < canvas.height) {
+          var h = Math.min(pageH, canvas.height - y);
+          if (y + h < canvas.height) { var best = 0; cuts.forEach(function (c) { if (c > y + pageH * 0.5 && c <= y + pageH) best = c; }); if (best) h = best - y; }
+          var part = document.createElement("canvas"); part.width = canvas.width; part.height = h;
+          part.getContext("2d").drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+          if (!first) pdf.addPage(); first = false;
+          pdf.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", mg, mg, w, h / pxPerMm);
+          y += h;
+        }
+        return pdf.output("datauristring").split(",")[1];
+      }, function (e) { box.remove(); throw e; });
+    }).catch(function (e) { throw { code: "client", detail: "The PDF could not be made (" + (e && e.message || e) + "). Check the internet connection and try again." }; });
+  }
+
   function printAudit(a) {
     var r = audScore(a.answers), b = audBand(r.score), s = S.cfg.stById[a.station] || {};
     var caps = {}; (S.data.caps || []).forEach(function (c) { caps[c.id] = c; });
@@ -4736,7 +4992,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function show(v) {
     S.view = v;
     document.querySelectorAll("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-v") === v ? "true" : "false"); });
-    ["dash", "stctl", "faults", "cmp", "incidents", "nonsys", "caps", "kpiw", "audit", "inputs", "acct", "import", "audlog", "admin"].forEach(function (x) { $("v-" + x).hidden = x !== (v === "complaints" ? "cmp" : v === "kpi" ? "kpiw" : v); });
+    ["dash", "stctl", "faults", "cmp", "incidents", "nonsys", "caps", "kpiw", "audit", "tech", "inputs", "acct", "import", "audlog", "admin"].forEach(function (x) { $("v-" + x).hidden = x !== (v === "complaints" ? "cmp" : v === "kpi" ? "kpiw" : v); });
     if (!S.data) return;
     if (v === "dash") renderDash();
     else if (v === "stctl") renderStCtl();
@@ -4748,6 +5004,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     else if (v === "admin") renderAdmin();
     else if (v === "kpi") showKpSub(S.kpSub || "kpi");
     else if (v === "audit") renderAudits();
+    else if (v === "tech") renderTech();
     else if (v === "import") $("impManagerOnly").hidden = canEdit("import");
   }
 
@@ -4892,10 +5149,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   $("impFile").addEventListener("change", onImportFile);
   // keep the open-item ages fresh and pick up teammates' entries
   setInterval(function () {
-    if (!S.data || document.hidden || $("dlgRec").open || S.view === "import" || S.view === "audit" && AU.editing) return;
+    if (!S.data || document.hidden || $("dlgRec").open || S.view === "import" || S.view === "audit" && AU.editing || S.view === "tech" && TT.editing) return;
     checkForChanges();
   }, 180000);
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && S.data && !$("dlgRec").open && !(S.view === "audit" && AU.editing) && Date.now() - (S.lastLoad || 0) > 60000) { S.lastLoad = Date.now(); checkForChanges(); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && S.data && !$("dlgRec").open && !(S.view === "audit" && AU.editing) && !(S.view === "tech" && TT.editing) && Date.now() - (S.lastLoad || 0) > 60000) { S.lastLoad = Date.now(); checkForChanges(); } });
 
   window.addEventListener("load", init);
 })();
