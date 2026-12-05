@@ -133,6 +133,15 @@ td.g { color: var(--ok); } td.a { color: var(--warn); font-weight: 600; } td.r {
 .heat th { font-size: 11px; padding: 3px 4px; }
 .chart-box { position: relative; height: 260px; }
 table.perm th.c, table.perm td.c { text-align: center; } table.perm td, table.perm th { padding: 4px 8px; } table.perm input[type=checkbox] { width: 16px; height: 16px; }
+.kp-tog { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0 4px; margin-left: auto; font-size: 15px; line-height: 1; min-width: 22px; min-height: 20px; display: inline-flex; align-items: center; gap: 6px; }
+.kp-tog .kp-arrow { display: inline-block; transition: transform .15s; }
+.kp-tog:hover { color: var(--accent); }
+[data-kpart].kp-off { opacity: .55; }
+[data-kpart].kp-off > :not(.kp-head):not(h3):not(.section-title):not(summary) { display: none !important; }
+[data-kpart].kp-off .kp-tog .kp-arrow { transform: rotate(-90deg); }
+[data-kpart] > h3, .kp-head { display: flex; align-items: center; gap: 6px; }
+.kp-off-tag { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: none; letter-spacing: 0; }
+@media print { [data-kpart].kp-off { display: none !important; } }
 .kc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } @media (max-width: 900px) { .kc-grid { grid-template-columns: 1fr; } }
 
 /* dialog */
@@ -221,8 +230,9 @@ html:has(body.printing-dash), body.printing-dash, body.printing-dash #printArea 
 .pd-head { display: grid; grid-template-columns: 26% 1fr 26%; border: 1px solid #E96500; border-radius: 6px; overflow: hidden; }
 .pd-logo { background: #fff; display: flex; align-items: center; justify-content: center; padding: 4px 8px; } .pd-logo img { max-height: 40px; max-width: 100%; }
 .pd-title { background: #E96500; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 700; letter-spacing: .02em; text-align: center; }
-.pd-doc { background: #E96500; color: #fff; font-size: 9.5px; font-weight: 700; line-height: 1.5; padding: 5px 10px; display: flex; flex-direction: column; justify-content: center; }
-.pd-foot { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #E96500; padding-top: 3px; font-size: 9px; color: #475467; }
+.pd-doc { background: #E96500; color: #fff; font-family: var(--font-report); font-size: 9px; font-weight: 700; line-height: 1.5; padding: 5px 10px; display: flex; flex-direction: column; justify-content: center; }
+.pd-foot { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #E96500; padding-top: 3px; font-family: var(--font-report); font-size: 9px; font-weight: 700; color: #475467; }
+.pd-title { font-family: var(--font-report); }
 .pd-info { margin: 0 0 6px; color: #475467; }
 .pd-blk { margin-top: 6px; } .pd-break { break-before: page; }
 .pd-kpis { grid-template-columns: repeat(6, 1fr); gap: 6px; } .pd-kpis .kpi { min-height: 0; padding: 6px 8px; break-inside: avoid; } .pd-kpis .kpi .v { font-size: 18px; }
@@ -246,7 +256,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 .rep-logo { background: #fff; display: flex; align-items: center; justify-content: center; padding: 6px 10px; } .rep-logo img { max-width: 100%; max-height: 54px; }
 .rep-head .rep-title { background: var(--rep); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 19px; font-weight: 700; letter-spacing: .02em; }
 .rep-head .rep-code { background: var(--rep); color: #fff; display: flex; flex-direction: column; justify-content: center; text-align: left; font-weight: 700; padding: 6px 10px; }
-.rep-code { font-size: 10px; line-height: 1.5; }
+.rep-code { font-size: 9px; line-height: 1.5; }
 .rep-top { display: grid; grid-template-columns: 1fr 150px; gap: 10px; margin-top: 10px; align-items: stretch; }
 .rep-info { width: 100%; border-collapse: collapse; } .rep-info th, .rep-info td { border: 1px solid var(--rep-line); padding: 4px 7px; text-align: left; position: static; font-size: 11px; }
 .rep-info th { background: var(--rep-soft); color: #5a2a00; width: 17%; font-weight: 600; }
@@ -268,7 +278,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 .rep-note { font-size: 9.5px; color: #667085; margin: 5px 0 0; }
 .rep-box { border: 1px solid var(--rep-line); border-radius: 4px; padding: 8px 10px; min-height: 48px; white-space: pre-line; }
 .rep-sign { width: 100%; border-collapse: separate; border-spacing: 12px 0; margin-top: 22px; font-size: 10.5px; } .rep-sign td { vertical-align: top; text-align: center; } .rep-sign .ln { border-bottom: 1px solid #1f1a17; height: 56px; margin-bottom: 4px; }
-.rep-foot { font-size: 9px; color: #98a2b3; margin-top: 14px; text-align: center; }
+.rep-foot { font-size: 9px; font-weight: 700; color: #475467; margin-top: 14px; text-align: center; }
 @media print { @page { size: A4; margin: 12mm 10mm; } .rep-break { break-before: page; } .rep h2, .rep-t thead { break-after: avoid; } body.printing #printArea { padding: 0; } }
 .sc-wrap { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
 .sc-list { position: sticky; top: 8px; max-height: calc(100vh - 40px); overflow: auto; padding: 8px; }
@@ -3469,14 +3479,62 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var note = $("kcNote"); if (note) note.textContent = "Trend charts use the selected stations. Revenue and electricity in USD at " + n0(S.cfg.khrUsd) + " KHR per USD; gross margin = (revenue − electricity) ÷ revenue; energy loss = 1 − kWh delivered ÷ kWh billed, for stations with a full set of bills. Months after " + (last ? fDate(last) : "the last sales date") + " have no data yet.";
   }
   function kpiChartsHtml() {
-    var box = function (id, title, h) { return '<div class="panel"><h3>' + title + '</h3><div class="chart-box"' + (h ? ' style="height:' + h + 'px"' : "") + '><canvas id="' + id + '"></canvas></div></div>'; };
+    var box = function (id, title, h) { return '<div class="panel" data-kpart="' + id + '"><h3>' + title + '</h3><div class="chart-box"' + (h ? ' style="height:' + h + 'px"' : "") + '><canvas id="' + id + '"></canvas></div></div>'; };
     return '<div class="group-label" style="margin-top:16px"><i class="ti ti-chart-histogram"></i>Selected period — by station</div>' +
       '<div class="kc-grid">' + box("kc1", "Overall KPI score by station (sorted)") + box("kc2", "Where the stations stand — stations per KPI by RAG") + box("kc3", "Revenue vs target by station (USD, sorted)") + box("kc4", "Energy utilisation by station (C1, sorted)") + "</div>" +
       '<div class="group-label" style="margin-top:16px"><i class="ti ti-chart-line"></i>Trends — selected stations</div>' +
       '<div class="kc-grid">' + box("kc5", "Revenue by month (USD) — last 12 months") + box("kc6", "Energy delivered by month (kWh) — last 12 months") + box("kc7", "Gross margin % and energy loss % by month") + box("kc8", "Revenue by quarter (USD) — selected year") + "</div>" +
       '<p class="small muted" id="kcNote" style="margin:6px 0 0"></p>';
   }
-  var KS = { type: "month", key: "", sel: "", st: "*", mcache: {} };
+  var KS = { type: "month", key: "", sel: "", st: "*", mcache: {}, hide: (function () { try { return JSON.parse(localStorage.getItem("dor.kpiHide") || "{}") || {}; } catch (e) { return {}; } })() };
+  function kpSave() { try { localStorage.setItem("dor.kpiHide", JSON.stringify(KS.hide)); } catch (e) {} }
+  /* collapsible KPI sections: an arrow on each heading; hidden sections stay out of the printed report */
+  function kpDecorate() {
+    document.querySelectorAll("#v-kpi [data-kpart]").forEach(function (part) {
+      var key = part.getAttribute("data-kpart"), head = part.querySelector(":scope > .kp-head, :scope > h3, :scope > .section-title > h3, :scope > summary");
+      if (head && !head.querySelector(".kp-tog")) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "kp-tog noprint"; b.title = "Show / hide this section (hidden sections are left out of the printed report)"; b.innerHTML = '<span class="kp-off-tag"></span><span class="kp-arrow">▾</span>';
+        b.onclick = function (ev) { ev.preventDefault(); ev.stopPropagation(); KS.hide[key] = !KS.hide[key]; kpSave(); kpApply(part, key); };
+        head.appendChild(b);
+      }
+      kpApply(part, key);
+    });
+  }
+  function kpApply(part, key) {
+    var off = !!KS.hide[key]; part.classList.toggle("kp-off", off);
+    var t = part.querySelector(".kp-off-tag"); if (t) t.textContent = off ? "hidden from report" : "";
+    if (!off && window.Chart) part.querySelectorAll("canvas").forEach(function (c) { var ch = Chart.getChart ? Chart.getChart(c) : null; if (ch) ch.resize(); });
+  }
+  function kpText(el) { if (!el) return ""; var c = el.cloneNode(true); c.querySelectorAll(".kp-tog").forEach(function (x) { x.remove(); }); return c.textContent.trim(); }
+  function kpShown(key) { var p = document.querySelector('#v-kpi [data-kpart="' + key + '"]'); return !!p && !p.classList.contains("kp-off") && !p.hidden; }
+  /* ---------- Station KPI print: same report frame as the dashboard report (KPI-F01 header and footer on every page) ---------- */
+  function printKpi() {
+    var K = S.lastKpi; if (!K) return;
+    var doc = reportDoc("Station KPI"), stSel = $("kpiSt"), stTxt = stSel.options[stSel.selectedIndex].text;
+    var img = function (id) { var cv = $(id); if (!cv || !cv.width) return ""; try { var t = document.createElement("canvas"); t.width = cv.width; t.height = cv.height; var c = t.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, t.width, t.height); c.drawImage(cv, 0, 0); return '<img src="' + t.toDataURL("image/png") + '" style="width:100%">'; } catch (e) { return ""; } };
+    var tiles = function (key, id) { if (!kpShown(key)) return ""; var lbl = document.querySelector('#v-kpi [data-kpart="' + key + '"] .group-label'); return '<section class="pd-blk"><div class="group-label">' + esc(kpText(lbl)) + '</div><div class="kpis pd-kpis">' + $(id).innerHTML + "</div></section>"; };
+    var title = function (key) { var p = document.querySelector('#v-kpi [data-kpart="' + key + '"]'); var h = p && p.querySelector("h3, summary"); return h ? esc(kpText(h)) : ""; };
+    var chartPanels = ["exp", "loss", "kc1", "kc2", "kc3", "kc4", "kc5", "kc6", "kc7", "kc8"].filter(kpShown).map(function (k) {
+      var body = k === "loss" ? $("kcLoss").innerHTML : img(k === "exp" ? "kcExp" : k) + (k === "exp" && $("kcExpNote").textContent ? '<p class="small">' + esc($("kcExpNote").textContent) + "</p>" : "");
+      return '<div class="pd-panel"><h3>' + title(k) + "</h3>" + body + "</div>";
+    });
+    var body = '<p class="pd-info">Stations: ' + esc(stTxt) + " · Period: " + esc(K.P.label) + " (" + fDate(K.P.from) + " to " + fDate(K.P.to) + ")" + (K.complete ? "" : " · sales imported to " + fDate(K.last)) + "</p>" +
+      ($("kpiNote").innerHTML ? '<div class="pd-blk">' + $("kpiNote").innerHTML + "</div>" : "") +
+      tiles("perf", "kpiTiles") + tiles("fin", "kpiMoney") +
+      (chartPanels.length ? '<section class="pd-blk"><div class="pd-grid2">' + chartPanels.join("") + "</div></section>" : "") +
+      (kpShown("table") ? '<section class="pd-blk pd-break"><div class="group-label">' + title("table") + '</div><div class="pd-panel pd-st">' + $("kpiTable").innerHTML + "</div></section>" : "") +
+      (kpShown("detail") && $("kpiDetail").innerHTML ? '<section class="pd-blk pd-break"><div class="pd-panel">' + $("kpiDetail").innerHTML + "</div></section>" : "") +
+      (kpShown("defs") ? '<section class="pd-blk pd-break"><div class="group-label">' + title("defs") + '</div><div class="pd-panel pd-st">' + $("kpiDefsT").innerHTML + "</div></section>" : "");
+    var head = '<div class="pd-head"><div class="pd-logo"><img src="' + VET_LOGO + '" alt="VET Energy"></div><div class="pd-title">STATION KPI SCORECARD</div><div class="pd-doc">' + doc.lines.map(esc).join("<br>") + "</div></div>";
+    var foot = '<div class="pd-foot"><span>' + esc(doc.code || "") + " · Station KPI Scorecard · " + esc(K.P.label) + "</span><span>Printed " + esc(nowStr()) + " by " + esc(S.user) + "</span></div>";
+    $("printArea").innerHTML = '<table class="pd-frame"><thead><tr><td>' + head + '</td></tr></thead><tfoot><tr><td>' + foot + '</td></tr></tfoot><tbody><tr><td class="pd-body">' + body + "</td></tr></tbody></table>";
+    $("printArea").querySelectorAll(".kp-tog, .noprint, button").forEach(function (x) { x.remove(); });
+    var st = document.createElement("style"); st.id = "pdPage"; st.textContent = "@page { size: A4 landscape; margin: 0; }"; document.head.appendChild(st);
+    document.body.classList.add("printing", "printing-dash");
+    var done = function () { document.body.classList.remove("printing", "printing-dash"); var x = $("pdPage"); if (x) x.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    setTimeout(function () { window.print(); setTimeout(done, 500); }, 120);
+  }
   function renderKpi() {
     var el = $("v-kpi");
     var opts = kpiPeriodOptions(KS.type);
@@ -3493,20 +3551,23 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       '<label class="f"><span>Stations</span><select id="kpiSt"><option value="*">All stations</option><option value="type:VET-owned">VET-owned stations</option><option value="type:Franchised (PNP)">Franchised (PNP) stations</option><option value="type:HSP">Host-site (HSP) stations</option>' + S.data.stations.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.id + " · " + s.short) + "</option>"; }).join("") + "</select></label>" +
       '<p class="small muted grow" style="margin:0 0 6px">13 KPIs in 4 areas, with the targets, weights and RAG points of the VET-ENERGY Station KPI workbook. A KPI with no data is left out and the weights are re-shared. Operating margin is shown for information and is <b>not weighted</b>.</p></div>' +
       '<div id="kpiNote"></div>' +
-      '<div class="group-label" style="margin-top:14px"><i class="ti ti-gauge"></i>Performance</div><div class="kpis" id="kpiTiles"></div>' +
-      '<div class="group-label" style="margin-top:14px"><i class="ti ti-coin"></i>Money</div><div class="kpis" id="kpiMoney"></div>' +
-      '<div class="kc-grid" style="margin-top:14px"><div class="panel"><h3>Station expenses — incl. power loss (USD)</h3><div class="chart-box" style="height:300px"><canvas id="kcExp"></canvas></div><p class="small muted" id="kcExpNote" style="margin:6px 0 0"></p></div>' +
-      '<div class="panel"><h3>Power loss by station</h3><div class="tbl-wrap" id="kcLoss"></div></div></div>' + kpiChartsHtml() +
-      '<div class="panel" style="margin-top:16px"><div class="section-title"><h3 style="margin:0">Scorecard by station</h3><span class="small muted">Select a station for the detail</span></div><div class="tbl-wrap" id="kpiTable"></div></div>' +
-      '<div class="panel accent" style="margin-top:16px" id="kpiDetail" hidden></div>' +
-      '<details class="panel" style="margin-top:16px"><summary>KPI definitions, targets and weights</summary><div class="tbl-wrap" id="kpiDefsT" style="margin-top:8px"></div></details>';
+      '<p class="small muted noprint" style="margin:10px 0 0">▾ Use the arrow on any section to hide it — hidden sections are left out of the printed report and the Excel charts sheet. <a href="#" id="kpShowAll">Show all</a></p>' +
+      '<div data-kpart="perf"><div class="group-label kp-head" style="margin-top:14px"><i class="ti ti-gauge"></i>Performance</div><div class="kpis" id="kpiTiles"></div></div>' +
+      '<div data-kpart="fin"><div class="group-label kp-head" style="margin-top:14px"><i class="ti ti-coin"></i>Finance</div><div class="kpis" id="kpiMoney"></div></div>' +
+      '<div class="kc-grid" style="margin-top:14px"><div class="panel" data-kpart="exp"><h3>Station expenses — incl. power loss (USD)</h3><div class="chart-box" style="height:300px"><canvas id="kcExp"></canvas></div><p class="small muted" id="kcExpNote" style="margin:6px 0 0"></p></div>' +
+      '<div class="panel" data-kpart="loss"><h3>Power loss by station</h3><div class="tbl-wrap" id="kcLoss"></div></div></div>' + kpiChartsHtml() +
+      '<div class="panel" style="margin-top:16px" data-kpart="table"><div class="section-title"><h3 style="margin:0">Scorecard by station</h3><span class="small muted">Select a station for the detail</span></div><div class="tbl-wrap" id="kpiTable"></div></div>' +
+      '<div class="panel accent" style="margin-top:16px" id="kpiDetail" data-kpart="detail" hidden></div>' +
+      '<details class="panel" style="margin-top:16px" data-kpart="defs"><summary>KPI definitions, targets and weights</summary><div class="tbl-wrap" id="kpiDefsT" style="margin-top:8px"></div></details>';
     $("kpiType").value = KS.type; $("kpiKey").value = KS.key; $("kpiSt").value = KS.st; if (!$("kpiSt").value) { KS.st = "*"; $("kpiSt").value = "*"; }
     KS.mcache = {};
     $("kpiSt").onchange = function () { KS.st = this.value; if (KS.sel && kpiIds(KS.st).indexOf(KS.sel) < 0) KS.sel = ""; drawKpi(); };
     $("kpiType").onchange = function () { KS.type = this.value; KS.key = ""; renderKpi(); };
     $("kpiKey").onchange = function () { KS.key = this.value; drawKpi(); };
     $("kpiXlsx").onclick = exportKpi;
-    $("kpiPrint").onclick = function () { window.print(); };
+    $("kpiPrint").onclick = printKpi;
+    $("kpShowAll").onclick = function (ev) { ev.preventDefault(); KS.hide = {}; kpSave(); kpDecorate(); };
+    kpDecorate();
     var P = kpiRange(KS.type, KS.key), lo = monthAdd(P.to.slice(0, 7) + "-01", -11); if (P.from.slice(0, 4) + "-01-01" < lo) lo = P.from.slice(0, 4) + "-01-01";
     ensureSales(lo, P.to).then(drawKpi).catch(function (e) { handleError(e, "Loading sales"); drawKpi(); });
   }
@@ -3574,13 +3635,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     });
     h += "</tbody></table>";
     $("kpiTable").innerHTML = h;
-    $("kpiTable").querySelectorAll("[data-kst]").forEach(function (tr) { tr.onclick = function () { KS.sel = tr.getAttribute("data-kst"); drawKpiDetail(); }; });
+    $("kpiTable").querySelectorAll("[data-kst]").forEach(function (tr) { tr.onclick = function () { KS.sel = tr.getAttribute("data-kst"); drawKpiDetail(); kpDecorate(); }; });
     simpleTable("kpiDefsT", ["ID", "KPI", "Area", "Better", "Green if", "Amber if", "Weight in area", "How it's worked out"], (S.data.kpiDefs || []).map(function (d) {
       var f = function (v) { return d.unit === "%" ? pct(v, 0) : v; };
       return [esc(d.id), esc(d.name), esc(d.area), esc(d.dir), (d.dir === "higher" ? "≥ " : "≤ ") + f(d.green), (d.dir === "higher" ? "≥ " : "≤ ") + f(d.amber), d.scored ? d.weight : "not weighted", '<span class="small">' + esc(d.definition) + "</span>"];
     }), 9);
     try { drawKpiCharts(K); } catch (e) { if (window.console) console.error(e); }
     if (KS.sel) drawKpiDetail(); else $("kpiDetail").hidden = true;
+    kpDecorate();
   }
   function drawKpiDetail() {
     var K = S.lastKpi, x = K && K.rows.filter(function (r) { return r.id === KS.sel; })[0], el = $("kpiDetail");
@@ -3854,7 +3916,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       AU.editing = JSON.parse(JSON.stringify(j.audit)); AU.dirty = false; AU.err = "";
       setSync("ok", "Saved " + timeNow()); updateCounts();
       renderAuditEditor();
-      notice(submit ? "Audit " + esc(j.audit.id) + " submitted." + (j.newCaps && j.newCaps.length ? " Added to the CAP list: " + esc(j.newCaps.join(", ")) + "." : "") : "Audit " + esc(j.audit.id) + " saved.", "info");
+      notice(submit ? "Audit " + esc(j.audit.id) + " submitted." + (j.newCaps && j.newCaps.length ? " Added to the CAP list: " + esc(j.newCaps.join(", ")) + "." : "") + (j.syncedCaps && j.syncedCaps.length ? " Updated in the CAP list: " + esc(j.syncedCaps.join(", ")) + "." : "") : "Audit " + esc(j.audit.id) + " saved." + (j.syncedCaps && j.syncedCaps.length ? " Updated in the CAP list: " + esc(j.syncedCaps.join(", ")) + "." : ""), "info");
       setTimeout(function () { notice(""); }, 6000);
     }).catch(function (e) {
       btns.forEach(function (b) { b.disabled = false; });
@@ -4435,7 +4497,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (titleW < 32 && titleTo >= titleFrom) { spanR = n - spanL; titleFrom = spanL + 1; titleTo = spanL; } // too narrow: title moves to its own band below
       var mergeFill = function (r1, c1, r2, c2, v, st) { for (var r = r1; r <= r2; r++) for (var c = c1; c <= c2; c++) { var x = cell(r, c); if (st.fill) x.fill = st.fill; } var t = cell(r1, c1); t.value = v; t.font = st.font; t.alignment = st.alignment; if (r2 > r1 || c2 > c1) ws.mergeCells(r1, c1, r2, c2); };
       var titleSt = { font: { name: "Arial", size: 16, bold: true, color: { argb: WHITE } }, fill: fill(OR), alignment: { horizontal: "center", vertical: "middle", wrapText: true } };
-      var docSt = { font: { name: "Arial", size: 10, bold: true, color: { argb: WHITE } }, fill: fill(OR), alignment: { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 } };
+      var docSt = { font: { name: "Arial", size: 9, bold: true, color: { argb: WHITE } }, fill: fill(OR), alignment: { horizontal: "left", vertical: "middle", wrapText: true, indent: 1 } };
       mergeFill(1, 1, 1, spanL, "", {});
       if (titleTo >= titleFrom) mergeFill(1, titleFrom, 1, titleTo, o.title, titleSt);
       mergeFill(1, n - spanR + 1, 1, n, doc.text, docSt);
@@ -4487,7 +4549,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         if (cur > row0 && o.filter !== false) ws.autoFilter = { from: { row: hr, column: 1 }, to: { row: last, column: n } };
         ws.pageSetup = { paperSize: 9, orientation: tot > 110 ? "landscape" : "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0,
           margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 }, printArea: "A1:" + ws.getColumn(n).letter + last, printTitlesRow: hr + ":" + hr };
-        ws.headerFooter = { oddFooter: '&"Arial,Regular"&8' + o.title.replace(/&/g, "&&") + " · page &P of &N" };
+        ws.headerFooter = { oddFooter: '&"Arial,Bold"&9' + o.title.replace(/&/g, "&&") + " · page &P of &N" };
       }
       return { ws: ws, add: add, rag: rag, tint: tint, done: done, headerRow: hr, cell: cell, fill: fill, SOFT: SOFT };
     }
@@ -4667,7 +4729,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     r = drawTable(ST, "Station summary (full detail on the Stations sheet)", 1, 12, r) + 1;
     ws.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0,
       margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.25 }, printArea: "A1:L" + (r - 1) };
-    ws.headerFooter = { oddFooter: '&"Arial,Regular"&8CONSOLIDATED KPI DASHBOARD REPORT · page &P of &N' };
+    ws.headerFooter = { oddFooter: '&"Arial,Bold"&9CONSOLIDATED KPI DASHBOARD REPORT · page &P of &N' };
     // heat map sheet
     var HT = domTable($("tHeat"));
     if (HT) {
@@ -4690,7 +4752,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       var last = hr0 + HT.rows.length, note = $("tHeat").parentElement.querySelector("p");
       if (note) { hs.mergeCells(last + 2, 1, last + 2, 25); var nc = hs.getCell(last + 2, 1); nc.value = note.textContent.trim(); nc.font = F({ size: 9, color: { argb: MUTED } }); nc.alignment = { wrapText: true }; hs.getRow(last + 2).height = 28; }
       hs.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.25 } };
-      hs.headerFooter = { oddFooter: '&"Arial,Regular"&8WHEN DRIVERS CHARGE · page &P of &N' };
+      hs.headerFooter = { oddFooter: '&"Arial,Bold"&9WHEN DRIVERS CHARGE · page &P of &N' };
     }
   }
   /* ---------- Dashboard print (landscape, own header/footer on every page) ---------- */
@@ -4831,21 +4893,21 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     sc.add(["Network", "All stations", "", ""].concat(D.map(function () { return ""; })).concat(areas.map(function () { return ""; })).concat(["", "", K.net.revUsd, K.net.elecUsd, K.net.opexUsd, nz(K.net.margin)]), { bold: true, fill: sc.SOFT });
     sc.done();
     // charts sheet: pictures of the on-screen KPI charts
-    var cv = ["kc1", "kc2", "kc3", "kc4", "kc5", "kc6", "kc7", "kc8"].map(function (id) { return $(id); }).filter(function (c) { return c && c.width; });
+    var cv = ["kcExp", "kc1", "kc2", "kc3", "kc4", "kc5", "kc6", "kc7", "kc8"].filter(function (id) { return kpShown(id === "kcExp" ? "exp" : id); }).map(function (id) { return $(id); }).filter(function (c) { return c && c.width; });
     if (cv.length) {
       var cs = X.wb.addWorksheet("Charts", { views: [{ showGridLines: false }] }), CW = 12.5, NC = 12, Wc = []; for (var ci = 0; ci < NC; ci++) { Wc.push(CW); cs.getColumn(ci + 1).width = CW; }
       var rr = X.drawBand(cs, Wc, NC, { title: "STATION KPI — CHARTS", docKey: "Station KPI", info: info }), rowMax = 0;
       cv.forEach(function (c, k) {
         var t = document.createElement("canvas"); t.width = c.width; t.height = c.height; var g = t.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, t.width, t.height); g.drawImage(c, 0, 0);
         var wpx = 6 * (CW * 7 + 5) - 14, hpx = Math.round(wpx * c.height / c.width), col = k % 2 ? 6 : 0;
-        var title = c.closest(".panel").querySelector("h3").textContent;
+        var title = kpText(c.closest(".panel").querySelector("h3"));
         cs.mergeCells(rr, col + 1, rr, col + 6); var tc = cs.getCell(rr, col + 1); tc.value = title; tc.font = { name: "Arial", size: 10, bold: true };
         cs.addImage(X.wb.addImage({ base64: t.toDataURL("image/png"), extension: "png" }), { tl: { col: col + 0.05, row: rr + 0.1 }, ext: { width: wpx, height: hpx }, editAs: "oneCell" });
         rowMax = Math.max(rowMax, Math.ceil(hpx / 20) + 2);
         if (k % 2) { rr += rowMax + 1; rowMax = 0; }
       });
       cs.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.25 } };
-      cs.headerFooter = { oddFooter: '&"Arial,Regular"&8STATION KPI — CHARTS · page &P of &N' };
+      cs.headerFooter = { oddFooter: '&"Arial,Bold"&9STATION KPI — CHARTS · page &P of &N' };
     }
     var IC = [["Station ID", 10], ["Station", 22, 0, 1], ["Active days", 8, "int"], ["Sessions (system)", 10, "int"], ["Failed + canceled", 10, "int"], ["kWh delivered (system)", 12, "n1"], ["Revenue KHR (system)", 15, "khr"], ["Revenue KHR (non-system)", 14, "khr"], ["Non-system sessions", 10, "int"], ["Non-system failed + canceled", 11, "int"], ["Non-system kWh", 10, "n1"], ["Downtime hrs", 10, "n1"], ["Faults", 8, "int"], ["kWh billed", 11, "n1"], ["Bill months", 8, "int"], ["Months open", 8, "int"], ["Latest audit", 11], ["Audit score", 9, "pct"], ["CAPs due", 8, "int"], ["CAPs on time", 8, "int"], ["Safety incidents", 9, "int"], ["CSAT responses", 10, "int"], ["CSAT satisfied", 10, "int"], ["Complaints", 10, "int"], ["Complaints in SLA", 10, "int"], ["Complaints late", 10, "int"]];
     var ip = X.sheet("Inputs", { title: "STATION KPI — INPUTS", docKey: "Station KPI", info: info, freezeCols: 2, cols: IC.map(function (c) { return { h: c[0], w: c[1], f: c[2] || null, wrap: !!c[3] }; }) });
