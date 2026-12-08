@@ -710,7 +710,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   function buildCfg(d) {
     var c = { thr: {}, compCats: [], partnerTypes: [], partnerHrs: 168, faultCats: [], faultCfg: {}, channels: [], custTypes: [], incTypes: [], sev: [], general: {}, auditDoc: {}, auditSign: [], reportDoc: {}, invFrom: {}, dailySign: [], invTypes: {}, invStart: {},
-      expCats: [], docTypes: [], pay: { hours: 208, ot: 1, hol: 5 }, capStatus: [], capRisk: { High: 7, Medium: 14, Low: 30 }, kpiArea: {}, kpiBand: { green: 85, amber: 70 }, kpiPoints: { G: 100, A: 60, R: 0 } };
+      expCats: [], docTypes: [], pay: { hours: 234, ot: 1, hol: 5 }, capStatus: [], capRisk: { High: 7, Medium: 14, Low: 30 }, kpiArea: {}, kpiBand: { green: 85, amber: 70 }, kpiPoints: { G: 100, A: 60, R: 0 } };
     d.settings.forEach(function (r) {
       var g = r[0], it = r[1];
       if (g === "Threshold") c.thr[it] = { dir: String(r[2]).toLowerCase(), green: +r[3], amber: +r[4], note: r[5] };
@@ -2140,7 +2140,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "reason", l: "Reason", t: "text", w: 2, hint: "e.g. Annual review, Promotion, Disciplinary, Resigned, Contract ended" }, { k: "approvedBy", l: "Approved by", t: "text" }, { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
   KINDS.staffot = { label: "Staff extra benefit", plural: "Staff extra benefits", list: "staffot", dateField: "month", group: "staff",
-    intro: "One line per staff member, month and station: overtime hours, public holidays worked and any bonus or other benefit. OT hour = salary in force at the end of the month \u00f7 208 hours (paid at 100%); each public holiday worked = $5 on top of salary; bonus / other = the USD amount. Rates come from Settings (group Payroll) or these defaults.",
+    intro: "One line per staff member, month and station: overtime hours, public holidays worked and any bonus or other benefit. OT hour = salary in force at the end of the month \u00f7 234 hours (26 working days \u00d7 9 h, paid at 100%); each public holiday worked = $5 on top of salary; bonus / other = the USD amount. Rates come from Settings (group Payroll) or these defaults.",
     fields: [
       { k: "month", l: "Month", t: "month", req: 1 }, { k: "staff", l: "Staff member", t: "staffSel", req: 1, w: 2 }, { k: "station", l: "Station", t: "station", req: 1 },
       { k: "ot", l: "OT hours", t: "num" }, { k: "hol", l: "Public holiday days worked", t: "num" }, { k: "bonus", l: "Bonus / other (USD)", t: "num" }, { k: "notes", l: "Notes", t: "long", w: 3, hint: "What the bonus / other benefit is for" }
