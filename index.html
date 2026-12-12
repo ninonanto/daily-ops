@@ -238,6 +238,8 @@ html:has(body.printing-dash), body.printing-dash, body.printing-dash #printArea 
 .pd-kpis { grid-template-columns: repeat(6, 1fr); gap: 6px; } .pd-kpis .kpi { min-height: 0; padding: 6px 8px; break-inside: avoid; } .pd-kpis .kpi .v { font-size: 18px; }
 .pd-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pd-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pd-panel { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; break-inside: avoid; } .pd-panel h3 { margin: 0 0 4px; font-size: 12px; }
+.xtbl input { width: 100%; min-width: 0; padding: 4px 6px; } .xtbl .xnum { width: 96px; text-align: right; } .xtbl .xunit { width: 64px; } .xtbl .xdesc { min-width: 220px; } .xtbl tr.xbad td { background: rgba(220,38,38,.07); }
+.xsum { margin: 12px 0 0 auto; min-width: 300px; border-collapse: collapse; } .xsum td { padding: 3px 8px; } .xsum tr.g td { font-weight: 700; border-top: 1.5px solid var(--text, #222); font-size: 1.05em; }
 .iv-items tr.iv-sec td { background: #eef6f6; padding-top: 6px; } .iv-items tr.iv-sub td { font-weight: 700; border-top: 1px solid #9bb; }
 .multi { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--card); }
 .multi label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; white-space: nowrap; } .multi .mall { flex-basis: 100%; } .multi label { flex-direction: row !important; justify-content: flex-start !important; } .multi input { width: auto !important; margin: 0; }
@@ -762,6 +764,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       else if (g === "ReportDocEffective") (c.reportDocEff = c.reportDocEff || {})[it] = docVal(r[2]);
       else if (g === "AuditSign") c.auditSign.push({ role: it, name: String(r[2] || "").trim(), title: String(r[3] || "").trim() });
       else if (g === "KPIPoints") c.kpiPoints[it.charAt(0).toUpperCase()] = +r[2];
+      else if (g === "ServiceCharge" && it) (c.svc = c.svc || []).push({ item: String(it).trim().toLowerCase(), price: r[2] === "" || r[2] === null || r[2] === undefined || isNaN(+r[2]) ? "" : +r[2], unit: String(r[3] || "").trim(), station: String(r[4] || "").trim() });
     });
     if (!Object.keys(c.kpiArea).length) c.kpiArea = { Availability: 0.35, Commercial: 0.25, Compliance: 0.20, Customer: 0.20 };
     var dd = { "Report": "AUD-R01", "Checklist": "AUD-C01", "CAP form": "CAP-F01", "Revision": "02", "Revision date": "25 November, 2026", "Effective date": "01 December, 2026" };
@@ -2377,6 +2380,20 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       el.addEventListener("click", function (ev) {
         if (ev.target.closest("#ivDraft")) invoicePrint(false);
         if (ev.target.closest("#ivIssue")) invoicePrint(true);
+        var a = ev.target.closest("[data-xadd]"); if (a) xAdd(a.dataset.xadd);
+        var d = ev.target.closest("[data-xdel]"); if (d) { xList().splice(+d.dataset.xdel, 1); drawExtras(); }
+      });
+      el.addEventListener("change", function (ev) {
+        var f = ev.target.closest("[data-xf]"); if (!f) return;
+        var x = xList()[+f.dataset.xi]; if (!x) return;
+        x[f.dataset.xf] = f.type === "number" ? (f.value === "" ? "" : +f.value) : f.value.trim();
+        if (f.dataset.xf === "old") delete x.oldFrom;
+        if (f.dataset.xf === "price") delete x.priceFrom;
+        // redraw after the browser has finished moving focus, then put the cursor back where the user went
+        setTimeout(function () {
+          var ae = document.activeElement, k = ae && ae.dataset && ae.dataset.xf ? '[data-xi="' + ae.dataset.xi + '"][data-xf="' + ae.dataset.xf + '"]' : null;
+          drawExtras(); if (k) { var n = $("ivX").querySelector(k); if (n) n.focus(); }
+        }, 0);
       });
     }
     var cur = $("ivCo").value, custs = (S.data.customers || []).filter(function (c) { return active(c) && custCat(c) !== "Franchisee"; });
@@ -2462,11 +2479,75 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       h += '<div class="tbl-wrap"><table><thead><tr><th>No.</th><th>Description</th><th class="num">Unit price (KHR)</th><th class="num">Qty</th><th class="num">Amount (KHR)</th></tr></thead><tbody>' +
         (R.lines.length ? R.lines.map(function (l, i) { return "<tr><td>" + (i + 1) + "</td><td>" + esc(l.desc) + '</td><td class="num">' + (l.oi ? n0(l.price) : n2(l.price) + "/kWh") + '</td><td class="num">' + (l.oi ? "1" : n1(l.kwh) + " kWh") + '</td><td class="num">' + n0(lineAmt(l)) + "</td></tr>"; }).join("")
           : '<tr><td colspan="5" class="muted">Nothing to bill for this customer and stations in the period' + (R.cust && !R.cust.company ? " — add its rent on the Recurring charges sub-tab, or link Other income entries to it (field “Bill to customer”)" : "") + ".</td></tr>") +
-        '<tr class="total"><td></td><td>Total</td><td></td><td class="num">' + (R.kwhSys + R.kwhNs ? n1(R.kwhSys + R.kwhNs) + " kWh" : "") + '</td><td class="num">' + n0(R.amount) + "</td></tr></tbody></table></div>" +
-        '<div class="inrow" style="margin-top:10px"><button class="btn ghost" type="button" id="ivDraft">Print / save PDF (draft)</button><button class="btn" type="button" id="ivIssue"' + (R.lines.length && canEdit("acct") ? "" : " disabled") + '>Issue invoice &amp; print</button>' +
+        '<tr class="total"><td></td><td>' + (R.lines.length ? "Subtotal — charging &amp; rent" : "Total") + '</td><td></td><td class="num">' + (R.kwhSys + R.kwhNs ? n1(R.kwhSys + R.kwhNs) + " kWh" : "") + '</td><td class="num">' + n0(R.amount) + "</td></tr></tbody></table></div>" +
+        '<div id="ivX"></div>' +
+        '<div class="inrow" style="margin-top:10px"><button class="btn ghost" type="button" id="ivDraft">Print / save PDF (draft)</button><button class="btn" type="button" id="ivIssue"' + (canEdit("acct") ? "" : " disabled") + '>Issue invoice &amp; print</button>' +
         '<span class="small muted">“Issue” gives the next ' + esc(invTypeCfg("inv").prefix) + ' number and records it in the Invoice log; a draft has no number. In the print window choose “Save as PDF” to keep a PDF.</span></div>';
       out.innerHTML = h;
+      drawExtras();
     }).catch(function (e) { handleError(e, "Loading sales"); });
+  }
+  /* ---- extra service charges on a customer invoice: electricity / water by meter reading, management fee, others ---- */
+  var IVX = {};   // lines being prepared, per customer (kept while the page is open)
+  var XKIND = { elec: { l: "Electricity", unit: "kWh", meter: true, icon: "ti-bolt" }, water: { l: "Water supply", unit: "m³", meter: true, icon: "ti-droplet" },
+    mgmt: { l: "Management fee", unit: "month", meter: false, icon: "ti-building" }, other: { l: "Others", unit: "item", meter: false, icon: "ti-dots" } };
+  // default unit price and unit for a service: Settings rows with Group "ServiceCharge" (Item = service name, Value 1 = unit price KHR,
+  // Value 2 = unit, Value 3 = Station ID if the price is only for one station). A station row beats the general row.
+  function svcDefault(kind) {
+    var name = XKIND[kind].l.toLowerCase(), st = INV && INV.o.st && INV.o.st !== "*" && INV.o.st.indexOf("type:") ? INV.o.st : (INV && INV.R.cust && INV.R.cust.station) || "";
+    var rows = (S.cfg.svc || []).filter(function (r) { return r.item === name || (kind === "other" && r.item === "other"); });
+    return rows.filter(function (r) { return r.station && r.station === st; })[0] || rows.filter(function (r) { return !r.station; })[0] || null;
+  }
+  function xQty(x) { return XKIND[x.kind].meter ? (x.nw !== "" && x.old !== "" ? Math.round((+x.nw - +x.old) * 1000) / 1000 : 0) : (x.qty === "" ? 0 : +x.qty); }
+  function xAmt(x) { return Math.round(xQty(x) * (+x.price || 0)); }
+  function xBad(x) { return XKIND[x.kind].meter && x.nw !== "" && x.old !== "" && +x.nw < +x.old; }
+  // the last meter reading billed to this customer for the same service and meter (from issued invoices)
+  function lastReading(custId, kind, meter) {
+    var best = null;
+    (S.data.invoices || []).forEach(function (r) {
+      if (!active(r) || r.custId !== custId) return;
+      var m = {}; try { m = JSON.parse(r.notes || "{}"); } catch (e) {}
+      ((m.doc || {}).extras || []).forEach(function (x) { if (x.kind === kind && String(x.meter || "") === String(meter || "") && x.nw !== "" && (!best || r.date > best.date)) best = { v: +x.nw, date: r.date, no: r.id }; });
+    });
+    return best;
+  }
+  function xList() { var c = (INV && INV.o.custId) || ""; return IVX[c] || (IVX[c] = []); }
+  function drawExtras() {
+    var box = $("ivX"); if (!box || !INV) return;
+    var L = xList(), ro = !canEdit("acct");
+    var inp = function (i, f, v, attrs) { return '<input data-xi="' + i + '" data-xf="' + f + '" value="' + esc(v === undefined || v === null ? "" : v) + '"' + (attrs || "") + (ro ? " disabled" : "") + ">"; };
+    var rows = L.map(function (x, i) {
+      var K = XKIND[x.kind], q = xQty(x), bad = xBad(x);
+      return '<tr' + (bad ? ' class="xbad"' : "") + '><td><i class="ti ' + K.icon + '"></i> ' + K.l + "</td>" +
+        "<td>" + inp(i, "desc", x.desc, ' placeholder="' + esc(K.meter ? "e.g. Shop unit A — meter 1" : K.l === "Others" ? "e.g. Signage, cleaning…" : "e.g. Common-area management, Nov 2026") + '" class="xdesc"') + "</td>" +
+        (K.meter ? '<td class="num">' + inp(i, "old", x.old, ' type="number" step="any" min="0" class="xnum"') + (x.oldFrom ? '<div class="small muted">from ' + esc(x.oldFrom) + "</div>" : "") + "</td>" +
+          '<td class="num">' + inp(i, "nw", x.nw, ' type="number" step="any" min="0" class="xnum"') + (bad ? '<div class="small" style="color:var(--bad)">lower than old</div>' : "") + "</td>" +
+          '<td class="num"><b>' + n1(q) + "</b></td>"
+          : '<td class="num muted">—</td><td class="num muted">—</td><td class="num">' + inp(i, "qty", x.qty, ' type="number" step="any" min="0" class="xnum"') + "</td>") +
+        "<td>" + inp(i, "unit", x.unit, ' class="xunit"') + "</td>" +
+        '<td class="num">' + inp(i, "price", x.price, ' type="number" step="any" min="0" class="xnum"') + (x.priceFrom ? '<div class="small muted">from ' + esc(x.priceFrom) + "</div>" : "") + "</td>" +
+        '<td class="num"><b>' + n0(xAmt(x)) + "</b></td>" +
+        "<td>" + (ro ? "" : '<button class="btn ghost sm" type="button" data-xdel="' + i + '" title="Remove line"><i class="ti ti-x"></i></button>') + "</td></tr>";
+    }).join("");
+    var xs = L.reduce(function (t, x) { return t + xAmt(x); }, 0), base = INV.R.amount, cfg = invTypeCfg("inv"), sub = base + xs, vat = Math.round(sub * cfg.vat / 100);
+    box.innerHTML = '<div class="panel" style="margin-top:12px"><div class="section-title" style="margin:0 0 6px"><h3 style="margin:0">Extra service charges</h3>' +
+      '<span class="small muted">Meter services: Quantity = New reading − Old reading. The old reading comes from the last invoice issued to this customer; unit prices come from Settings (Group “ServiceCharge”) — both can be changed here.</span></div>' +
+      (L.length ? '<div class="tbl-wrap"><table class="xtbl"><thead><tr><th>Service</th><th>Description (printed on the invoice)</th><th class="num">Old reading</th><th class="num">New reading</th><th class="num">Quantity</th><th>Unit</th><th class="num">Unit price (KHR)</th><th class="num">Amount (KHR)</th><th></th></tr></thead><tbody>' + rows +
+        '<tr class="total"><td></td><td>Subtotal — extra service charges</td><td></td><td></td><td></td><td></td><td></td><td class="num">' + n0(xs) + "</td><td></td></tr></tbody></table></div>"
+        : '<p class="muted small" style="margin:4px 0 8px">No extra charges on this invoice. Add electricity, water, a management fee or any other charge below.</p>') +
+      (ro ? "" : '<div class="inrow" style="margin-top:8px">' + Object.keys(XKIND).map(function (k) { return '<button class="btn ghost sm" type="button" data-xadd="' + k + '"><i class="ti ti-plus"></i> ' + XKIND[k].l + "</button>"; }).join("") + "</div>") +
+      '<table class="xsum"><tr><td>Charging &amp; rent</td><td class="num">' + n0(base) + '</td></tr><tr><td>Extra service charges</td><td class="num">' + n0(xs) + "</td></tr>" +
+      '<tr><td>Subtotal</td><td class="num">' + n0(sub) + "</td></tr><tr><td>VAT " + cfg.vat + '%</td><td class="num">' + n0(vat) + '</td></tr><tr class="g"><td>Invoice total (KHR)</td><td class="num">' + n0(sub + vat) + "</td></tr></table></div>";
+    var issue = $("ivIssue"); if (issue) issue.disabled = !canEdit("acct") || !(INV.R.lines.length || L.length) || L.some(xBad);
+  }
+  function xAdd(kind) {
+    var K = XKIND[kind], c = INV.o.custId, x = { kind: kind, desc: "", meter: "", old: "", nw: "", qty: K.meter ? "" : 1, unit: K.unit, price: "" };
+    var dv = svcDefault(kind); if (dv) { if (dv.price !== "") { x.price = dv.price; x.priceFrom = "Settings" + (dv.station ? " · " + dv.station : ""); } if (dv.unit) x.unit = dv.unit; }
+    var prevSame = xList().filter(function (y) { return y.kind === kind; }).length;
+    if (K.meter && !prevSame) { var lr = lastReading(c, kind, ""); if (lr) { x.old = lr.v; x.oldFrom = lr.no; } }
+    if (kind === "mgmt") x.desc = "Management fee — " + MONL[+INV.o.from.slice(5, 7) - 1] + " " + INV.o.from.slice(0, 4);
+    xList().push(x); drawExtras();
+    var d = $("ivX").querySelectorAll(".xdesc"); if (d.length) d[d.length - 1].focus();
   }
   /* ---------- daily sale report ---------- */
   function segName(type, company) {
@@ -2661,7 +2742,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       ref: o.st === "*" ? "All stations" : o.st.indexOf("type:") === 0 ? o.st.slice(5) + " stations" : "Station " + ((S.cfg.stById[o.st] || {}).name || o.st),
       bill: { name: R.cust.billName, lines: billLines(R.cust) },
       items: R.lines.map(function (l) { return l.oi ? { desc: l.desc, qty: 1, qtyTxt: "1", unit: "item", price: l.price, amount: Math.round(l.price) }
-        : { desc: l.desc, qty: l.kwh, qtyTxt: l.kwh.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: "kWh", price: l.price, amount: l.amt }; }) };
+        : { desc: l.desc, qty: l.kwh, qtyTxt: l.kwh.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: "kWh", price: l.price, amount: l.amt }; })
+        .concat(xList().filter(function (x) { return xAmt(x) || xQty(x); }).map(function (x) {
+          var K = XKIND[x.kind], q = xQty(x), d = x.desc || K.l;
+          if (K.meter) d = K.l + (x.desc ? " — " + x.desc : "") + " (meter reading " + n0(+x.old) + " → " + n0(+x.nw) + ")";
+          else if (x.desc && x.desc.indexOf(K.l) !== 0 && x.kind !== "other") d = K.l + " — " + x.desc;
+          return { desc: d, qty: q, qtyTxt: q.toLocaleString("en-US", { maximumFractionDigits: 3 }), unit: x.unit || K.unit, price: +x.price || 0, amount: xAmt(x) }; })),
+      extras: xList().map(function (x) { return { kind: x.kind, desc: x.desc, meter: x.meter || "", old: x.old, nw: x.nw, qty: xQty(x), unit: x.unit, price: +x.price || 0, amount: xAmt(x) }; }) };
   }
   function invoicePrint(issue) {
     if (!INV) return;
@@ -2674,7 +2761,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       stations: R.stTxt, from: o.from, to: o.to, kwhSys: R.kwhSys, kwhNs: R.kwhNs, amount: T.sub, vat: T.vat, total: T.total, rate: doc.rate, ref: doc.ref,
       notes: JSON.stringify({ doc: doc }), rentLines: R.lines.filter(function (l) { return l.rent; }).map(function (l) { return l.rent; }) } })
       .then(function (j) { upsertLocal("invoices", j.record); S.data.rentIncome = (S.data.rentIncome || []).concat(R.lines.filter(function (l) { return l.rent; }).map(function (l) { return l.rent.concat([j.record.id]); }));
-        setSync("ok", "Invoice " + j.record.id + " issued"); doc.no = j.record.id; printInvoices([doc]); drawInvoice(); })
+        setSync("ok", "Invoice " + j.record.id + " issued"); doc.no = j.record.id; printInvoices([doc]); IVX[o.custId] = []; drawInvoice(); })
       .catch(function (e) { handleError(e, "Issuing invoice"); });
   }
   function reprintInvoice(rec) {
