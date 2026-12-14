@@ -62,6 +62,11 @@ nav.tabs button:hover { box-shadow: 0 4px 10px rgba(11,110,117,.18); transform: 
 nav.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: 0 4px 12px rgba(11,110,117,.35); }
 nav.tabs .count, [data-sub] .count { background: var(--crit); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 12px; }
 nav.sub { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+nav.tabs.grp button { font-size: 15px; padding: 7px 15px; }
+nav.tabs.sub2 { margin-top: 8px; padding: 8px 0 0; border-top: 1px dashed var(--line); }
+nav.tabs.sub2 button { padding: 5px 12px; font-size: 13.5px; }
+nav.tabs.sub2 button.offgrp { display: none !important; }
+nav.tabs.sub2.single { display: none; }
 nav.sub button { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 5px 12px; color: var(--ink); box-shadow: 0 1px 2px rgba(16,24,40,.08); transition: box-shadow .15s; }
 nav.sub button:hover { box-shadow: 0 3px 8px rgba(11,110,117,.15); }
 nav.sub button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -340,20 +345,22 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 </div>
 <div class="tabbar">
   <div class="inner">
-  <nav class="tabs" role="tablist" id="tabs">
+  <nav class="tabs grp" role="tablist" id="grpTabs" aria-label="Sections"></nav>
+  <nav class="tabs sub2" role="tablist" id="tabs">
     <button type="button" data-v="dash" aria-selected="true" data-need="dash" hidden><i class="ti ti-layout-dashboard"></i>Dashboard</button>
+    <button type="button" data-v="kpi" data-need="kpi" hidden><i class="ti ti-chart-bar"></i>Station KPI &amp; targets</button>
     <button type="button" data-v="stctl" data-need="stctl" hidden><i class="ti ti-building-factory-2"></i>Station control</button>
     <button type="button" data-v="faults" data-need="faults" hidden><i class="ti ti-plug-connected-x"></i>Charger faults <span class="count" id="cntFaults" hidden></span></button>
     <button type="button" data-v="complaints" data-need="complaints" hidden><i class="ti ti-message-report"></i>Complaints <span class="count" id="cntComplaints" hidden></span></button>
     <button type="button" data-v="incidents" data-need="incidents" hidden><i class="ti ti-alert-triangle"></i>Incidents <span class="count" id="cntIncidents" hidden></span></button>
     <button type="button" data-v="nonsys" data-need="nonsys" hidden><i class="ti ti-receipt"></i>Non-system sales</button>
-    <button type="button" data-v="kpi" data-need="kpi" hidden><i class="ti ti-chart-bar"></i>Station KPI &amp; targets</button>
-    <button type="button" data-v="audit" data-need="audit" hidden><i class="ti ti-clipboard-check"></i>Audits</button>
-    <button type="button" data-v="tech" data-need="techtab" hidden><i class="ti ti-tool"></i>Tech Team <span class="count" id="cntTech" hidden></span></button>
-    <button type="button" data-v="caps" data-need="caps" hidden><i class="ti ti-checklist"></i>CAP list <span class="count" id="cntCaps" hidden></span></button>
-    <button type="button" data-v="inputs" data-need="inputs" hidden><i class="ti ti-file-invoice"></i>Bills &amp; expenses <span class="count" id="cntInputs" hidden></span></button>
-    <button type="button" data-v="acct" data-need="acct" hidden><i class="ti ti-calculator"></i>Accounting <span class="count" id="cntAcct" hidden></span></button>
     <button type="button" data-v="import" data-need="import" hidden><i class="ti ti-file-import"></i>Import sales</button>
+    <button type="button" data-v="dailysale" data-need="acct" hidden><i class="ti ti-report-money"></i>Daily sales report</button>
+    <button type="button" data-v="audit" data-need="audit" hidden><i class="ti ti-clipboard-check"></i>Station audits</button>
+    <button type="button" data-v="caps" data-need="caps" hidden><i class="ti ti-checklist"></i>CAP list <span class="count" id="cntCaps" hidden></span></button>
+    <button type="button" data-v="inputs" data-need="inputs" hidden><i class="ti ti-file-invoice"></i>Expenses <span class="count" id="cntInputs" hidden></span></button>
+    <button type="button" data-v="acct" data-need="acct" hidden><i class="ti ti-calculator"></i>Income <span class="count" id="cntAcct" hidden></span></button>
+    <button type="button" data-v="tech" data-need="techtab" hidden><i class="ti ti-tool"></i>Tech Team <span class="count" id="cntTech" hidden></span></button>
     <button type="button" data-v="audlog" data-need="admin" hidden><i class="ti ti-history"></i>Audit log</button>
     <button type="button" data-v="admin" data-need="admin" hidden><i class="ti ti-settings"></i>Users &amp; settings</button>
   </nav>
@@ -487,7 +494,6 @@ body.printing #printArea { display: block; padding: 0 8mm; }
       <button type="button" data-sub="acinv" aria-selected="true"><i class="ti ti-file-dollar"></i> Customer invoice</button>
       <button type="button" data-sub="acroy"><i class="ti ti-percentage"></i> Royalty fee</button>
       <button type="button" data-sub="acpay"><i class="ti ti-cash"></i> Franchisee payout</button>
-      <button type="button" data-sub="acdaily"><i class="ti ti-report-money"></i> Daily sale report</button>
       <button type="button" data-sub="customers"><i class="ti ti-building"></i> Customers</button>
       <button type="button" data-sub="prices"><i class="ti ti-tag"></i> Special prices</button>
       <button type="button" data-sub="recurring"><i class="ti ti-repeat"></i> Recurring charges</button>
@@ -1833,7 +1839,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   function afterDataChange() {
     updateCounts();
-    if (S.view === "dash") renderDash(); else if (S.view === "stctl") renderStCtl(); else if (S.view === "inputs") { if ((S.sub || "expov") === "expov") renderExpOv(); else if (S.sub === "benefits") renderBenefits(); else renderList(S.sub); } else if (S.view === "kpi" && S.kpSub === "targets") renderList("targets"); else if (S.view === "complaints") renderList(S.cpSub || "complaints"); else if (S.view === "acct") { var as = S.acSub || "acinv"; if (KINDS[as]) renderList(as); else showAcSub(as); } else if (KINDS[S.view]) renderList(S.view);
+    if (S.view === "dash") renderDash(); else if (S.view === "stctl") renderStCtl(); else if (S.view === "inputs") { if ((S.sub || "expov") === "expov") renderExpOv(); else if (S.sub === "benefits") renderBenefits(); else renderList(S.sub); } else if (S.view === "kpi" && S.kpSub === "targets") renderList("targets"); else if (S.view === "complaints") renderList(S.cpSub || "complaints"); else if (S.view === "dailysale") showAcSub("acdaily"); else if (S.view === "acct") { var as = S.acSub || "acinv"; if (KINDS[as]) renderList(as); else showAcSub(as); } else if (KINDS[S.view]) renderList(S.view);
     else if (S.view === "audit") { if (AU.editing) drawFindings(); else renderAuditList(); }
     else if (S.view === "kpi" && S.lastKpi && S.kpSub !== "targets") drawKpi();
   }
@@ -2381,9 +2387,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         if (ev.target.closest("#ivDraft")) invoicePrint(false);
         if (ev.target.closest("#ivIssue")) invoicePrint(true);
         var a = ev.target.closest("[data-xadd]"); if (a) xAdd(a.dataset.xadd);
+        if (ev.target.closest("#ivbDraft")) { var Lb = ivbPicked(); if (Lb.length) printInvoices(Lb.map(function (r) { return r.doc; })); }
+        if (ev.target.closest("#ivbIssue")) ivbIssue();
+        var op = ev.target.closest("[data-ivopen]"); if (op) { $("ivCo").value = op.dataset.ivopen; drawInvoice(); }
         var d = ev.target.closest("[data-xdel]"); if (d) { xList().splice(+d.dataset.xdel, 1); drawExtras(); }
       });
       el.addEventListener("change", function (ev) {
+        if (ev.target.id === "ivbAll") { document.querySelectorAll("[data-ivb]").forEach(function (c) { c.checked = ev.target.checked; }); ivbRefresh(); return; }
+        if (ev.target.dataset && ev.target.dataset.ivb !== undefined) { ivbRefresh(); return; }
         var f = ev.target.closest("[data-xf]"); if (!f) return;
         var x = xList()[+f.dataset.xi]; if (!x) return;
         x[f.dataset.xf] = f.type === "number" ? (f.value === "" ? "" : +f.value) : f.value.trim();
@@ -2399,7 +2410,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var cur = $("ivCo").value, custs = (S.data.customers || []).filter(function (c) { return active(c) && custCat(c) !== "Franchisee"; });
     var grpOpt = function (cat) { var L = custs.filter(function (c) { return custCat(c) === cat; }).sort(function (a, b) { return String(a.billName).localeCompare(String(b.billName)); });
       return L.length ? '<optgroup label="' + esc(cat === "Agent" ? "Agents (energy used)" : cat === "Tenant" ? "Tenants (other income)" : "Other customers (other income)") + '">' + L.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.billName + (c.company && c.company !== c.billName ? " — " + c.company : "")) + "</option>"; }).join("") + "</optgroup>" : ""; };
-    $("ivCo").innerHTML = custs.length ? ["Agent", "Tenant", "Other customer"].map(grpOpt).join("") : '<option value="">Add a customer first</option>';
+    var nOf = function (cat) { return custs.filter(function (c) { return !cat || custCat(c) === cat; }).length; };
+    var grps = '<optgroup label="Several customers (one invoice each)"><option value="grp:*">All customers (' + nOf() + ")</option>" +
+      [["Agent", "All agents"], ["Tenant", "All tenants"], ["Other customer", "All other customers"]].filter(function (g) { return nOf(g[0]); })
+        .map(function (g) { return '<option value="grp:' + g[0] + '">' + g[1] + " (" + nOf(g[0]) + ")</option>"; }).join("") + "</optgroup>";
+    $("ivCo").innerHTML = custs.length ? grps + ["Agent", "Tenant", "Other customer"].map(grpOpt).join("") : '<option value="">Add a customer first</option>';
+    if (!cur && custs.length) cur = custs.filter(function (c) { return custCat(c) === "Agent"; }).concat(custs)[0].id;
     if (cur) $("ivCo").value = cur;
     var ct = $("ivType").value;
     $("ivType").innerHTML = '<option value="*">All customer types</option>' + S.cfg.custTypes.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + "</option>"; }).join("");
@@ -2473,6 +2489,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var o = invOpts(), out = $("ivOut");
     if (!o.custId) { out.innerHTML = '<div class="notice">Add the agents, tenants and other customers you invoice on the <b>Customers</b> sub-tab (or straight into the Customers tab of the Google Sheet) first.</div>'; return; }
     out.innerHTML = '<p class="muted small">Calculating…</p>';
+    if (o.custId.indexOf("grp:") === 0) { drawInvoiceBatch(o); return; }
     ensureSales(o.from, o.to).then(function () {
       var R = invoiceCompute(o); INV = { o: o, R: R };
       var h = R.warn.map(function (w) { return '<div class="notice warn" style="margin-bottom:6px">' + w + "</div>"; }).join("");
@@ -2511,7 +2528,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     });
     return best;
   }
-  function xList() { var c = (INV && INV.o.custId) || ""; return IVX[c] || (IVX[c] = []); }
+  function xList(cid) { var c = cid || (INV && INV.o.custId) || ""; return IVX[c] || (IVX[c] = []); }
   function drawExtras() {
     var box = $("ivX"); if (!box || !INV) return;
     var L = xList(), ro = !canEdit("acct");
@@ -2743,12 +2760,70 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       bill: { name: R.cust.billName, lines: billLines(R.cust) },
       items: R.lines.map(function (l) { return l.oi ? { desc: l.desc, qty: 1, qtyTxt: "1", unit: "item", price: l.price, amount: Math.round(l.price) }
         : { desc: l.desc, qty: l.kwh, qtyTxt: l.kwh.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), unit: "kWh", price: l.price, amount: l.amt }; })
-        .concat(xList().filter(function (x) { return xAmt(x) || xQty(x); }).map(function (x) {
+        .concat(xList(R.cust.id).filter(function (x) { return xAmt(x) || xQty(x); }).map(function (x) {
           var K = XKIND[x.kind], q = xQty(x), d = x.desc || K.l;
           if (K.meter) d = K.l + (x.desc ? " — " + x.desc : "") + " (meter reading " + n0(+x.old) + " → " + n0(+x.nw) + ")";
           else if (x.desc && x.desc.indexOf(K.l) !== 0 && x.kind !== "other") d = K.l + " — " + x.desc;
           return { desc: d, qty: q, qtyTxt: q.toLocaleString("en-US", { maximumFractionDigits: 3 }), unit: x.unit || K.unit, price: +x.price || 0, amount: xAmt(x) }; })),
-      extras: xList().map(function (x) { return { kind: x.kind, desc: x.desc, meter: x.meter || "", old: x.old, nw: x.nw, qty: xQty(x), unit: x.unit, price: +x.price || 0, amount: xAmt(x) }; }) };
+      extras: xList(R.cust.id).map(function (x) { return { kind: x.kind, desc: x.desc, meter: x.meter || "", old: x.old, nw: x.nw, qty: xQty(x), unit: x.unit, price: +x.price || 0, amount: xAmt(x) }; }) };
+  }
+  function issuePayload(o, R, doc, T, cfg) {
+    return { prefix: cfg.prefix, minNo: cfg.start, docType: "Customer invoice", date: o.date, due: doc.due, term: doc.term, company: R.cust.billName, custId: R.cust.id, custType: R.cust.company ? (o.type === "*" ? "All" : o.type) : custCat(R.cust),
+      stations: R.stTxt, from: o.from, to: o.to, kwhSys: R.kwhSys, kwhNs: R.kwhNs, amount: T.sub, vat: T.vat, total: T.total, rate: doc.rate, ref: doc.ref,
+      notes: JSON.stringify({ doc: doc }), rentLines: R.lines.filter(function (l) { return l.rent; }).map(function (l) { return l.rent; }) };
+  }
+  /* ---- several customers at once: one invoice each, printed together ---- */
+  var IVB = null;
+  function drawInvoiceBatch(o) {
+    var out = $("ivOut"), cat = o.custId.slice(4);
+    ensureSales(o.from, o.to).then(function () {
+      var custs = (S.data.customers || []).filter(function (c) { return active(c) && custCat(c) !== "Franchisee" && (cat === "*" || custCat(c) === cat); })
+        .sort(function (a, b) { return ["Agent", "Tenant", "Other customer"].indexOf(custCat(a)) - ["Agent", "Tenant", "Other customer"].indexOf(custCat(b)) || String(a.billName).localeCompare(String(b.billName)); });
+      var cfg = invTypeCfg("inv");
+      IVB = { o: o, rows: custs.map(function (c) {
+        var oc = Object.assign({}, o, { custId: c.id }), R = invoiceCompute(oc), doc = customerInvoiceDoc(oc, R, "DRAFT"), T = invoiceTotals(doc);
+        return { c: c, o: oc, R: R, doc: doc, T: T, nx: xList(c.id).filter(function (x) { return xAmt(x); }).length, ok: doc.items.length > 0 };
+      }) };
+      var go = IVB.rows.filter(function (r) { return r.ok; }), tot = go.reduce(function (t, r) { return t + r.T.total; }, 0);
+      var warns = {}; IVB.rows.forEach(function (r) { r.R.warn.forEach(function (w) { if (!/already billed/.test(w)) warns[w] = 1; }); });
+      var h = Object.keys(warns).map(function (w) { return '<div class="notice warn" style="margin-bottom:6px">' + w + "</div>"; }).join("") +
+        '<div class="tbl-wrap"><table><thead><tr><th style="width:28px"><input type="checkbox" id="ivbAll" checked></th><th>Customer</th><th>Type</th><th class="num">Lines</th><th class="num">kWh</th><th class="num">Subtotal (KHR)</th><th class="num">VAT</th><th class="num">Total (KHR)</th><th>Status</th><th></th></tr></thead><tbody>' +
+        (IVB.rows.length ? IVB.rows.map(function (r, i) {
+          return "<tr" + (r.ok ? "" : ' class="muted"') + "><td>" + (r.ok ? '<input type="checkbox" data-ivb="' + i + '" checked>' : "") + "</td><td><b>" + esc(r.c.billName) + "</b>" + (r.c.company && r.c.company !== r.c.billName ? '<div class="small muted">' + esc(r.c.company) + "</div>" : "") + "</td><td>" + esc(custCat(r.c)) + '</td><td class="num">' + r.doc.items.length + (r.nx ? '<div class="small muted">incl. ' + r.nx + " extra</div>" : "") +
+            '</td><td class="num">' + (r.R.kwhSys + r.R.kwhNs ? n1(r.R.kwhSys + r.R.kwhNs) : "") + '</td><td class="num">' + n0(r.T.sub) + '</td><td class="num">' + n0(r.T.vat) + '</td><td class="num"><b>' + n0(r.T.total) + "</b></td><td>" +
+            (r.ok ? '<span class="chip ok">Ready</span>' : '<span class="chip">Nothing to bill</span>') + '</td><td><button class="btn ghost sm" type="button" data-ivopen="' + esc(r.c.id) + '" title="Open this customer to check lines or add extra service charges">Open</button></td></tr>';
+        }).join("") : '<tr><td colspan="10" class="muted">No customers in this group.</td></tr>') +
+        '<tr class="total"><td></td><td>' + go.length + " of " + IVB.rows.length + ' customers to invoice</td><td></td><td></td><td></td><td></td><td></td><td class="num" id="ivbTot">' + n0(tot) + "</td><td></td><td></td></tr></tbody></table></div>" +
+        '<p class="small muted" style="margin:8px 0 0">Each customer gets its own invoice and number. To add electricity, water or other extra charges for a customer, click <b>Open</b>, add them there, then come back to the group — they are included here.</p>' +
+        '<div class="inrow" style="margin-top:10px"><button class="btn ghost" type="button" id="ivbDraft">Print / save PDF (drafts)</button><button class="btn" type="button" id="ivbIssue"' + (canEdit("acct") && go.length ? "" : " disabled") + '>Issue <span id="ivbN">' + go.length + "</span> invoice(s) &amp; print</button>" +
+        '<span class="small muted">Invoices are numbered in the order listed and printed together; choose “Save as PDF” to keep one PDF of them all.</span></div>';
+      out.innerHTML = h; INV = null;
+    }).catch(function (e) { handleError(e, "Loading sales"); });
+  }
+  function ivbPicked() { return IVB ? IVB.rows.filter(function (r, i) { var cb = document.querySelector('[data-ivb="' + i + '"]'); return r.ok && cb && cb.checked; }) : []; }
+  function ivbRefresh() {
+    var L = ivbPicked(); $("ivbN").textContent = L.length; $("ivbTot").textContent = n0(L.reduce(function (t, r) { return t + r.T.total; }, 0));
+    $("ivbIssue").disabled = !canEdit("acct") || !L.length;
+  }
+  function ivbIssue() {
+    var L = ivbPicked(), cfg = invTypeCfg("inv"); if (!L.length) return;
+    var tot = L.reduce(function (t, r) { return t + r.T.total; }, 0);
+    if (!confirm("Issue " + L.length + " invoices, KHR " + n0(tot) + " in total?\n\nEach gets the next " + cfg.prefix + " number and is recorded in the Invoice log.")) return;
+    var done = [], i = 0;
+    var next = function () {
+      if (i >= L.length) { setSync("ok", done.length + " invoices issued"); printInvoices(done); drawInvoice(); return; }
+      var r = L[i++], doc = customerInvoiceDoc(r.o, r.R, ""), T = invoiceTotals(doc);
+      setSync("busy", "Issuing invoice " + i + " of " + L.length + "…");
+      api({ action: "issueInvoice", invoice: issuePayload(r.o, r.R, doc, T, cfg) }).then(function (j) {
+        upsertLocal("invoices", j.record); S.data.rentIncome = (S.data.rentIncome || []).concat(r.R.lines.filter(function (l) { return l.rent; }).map(function (l) { return l.rent.concat([j.record.id]); }));
+        doc.no = j.record.id; done.push(doc); IVX[r.c.id] = []; next();
+      }).catch(function (e) {
+        handleError(e, "Issuing invoice for " + r.c.billName);
+        notice((done.length ? done.length + " invoice(s) were issued before this stopped (" + done.map(function (d) { return d.no; }).join(", ") + ") — they are in the Invoice log. " : "") + "Nothing was issued for " + esc(r.c.billName) + " or the customers after it.", "bad");
+        if (done.length) printInvoices(done); drawInvoice();
+      });
+    };
+    next();
   }
   function invoicePrint(issue) {
     if (!INV) return;
@@ -2757,9 +2832,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var doc = customerInvoiceDoc(o, R, ""), T = invoiceTotals(doc);
     if (!confirm("Issue invoice to " + R.cust.billName + " for KHR " + n0(T.total) + "?\n\nIt gets the next " + cfg.prefix + " number and is recorded in the Invoice log.")) return;
     setSync("busy", "Issuing invoice…");
-    api({ action: "issueInvoice", invoice: { prefix: cfg.prefix, minNo: cfg.start, docType: "Customer invoice", date: o.date, due: doc.due, term: doc.term, company: R.cust.billName, custId: R.cust.id, custType: R.cust.company ? (o.type === "*" ? "All" : o.type) : custCat(R.cust),
-      stations: R.stTxt, from: o.from, to: o.to, kwhSys: R.kwhSys, kwhNs: R.kwhNs, amount: T.sub, vat: T.vat, total: T.total, rate: doc.rate, ref: doc.ref,
-      notes: JSON.stringify({ doc: doc }), rentLines: R.lines.filter(function (l) { return l.rent; }).map(function (l) { return l.rent; }) } })
+    api({ action: "issueInvoice", invoice: issuePayload(o, R, doc, T, cfg) })
       .then(function (j) { upsertLocal("invoices", j.record); S.data.rentIncome = (S.data.rentIncome || []).concat(R.lines.filter(function (l) { return l.rent; }).map(function (l) { return l.rent.concat([j.record.id]); }));
         setSync("ok", "Invoice " + j.record.id + " issued"); doc.no = j.record.id; printInvoices([doc]); IVX[o.custId] = []; drawInvoice(); })
       .catch(function (e) { handleError(e, "Issuing invoice"); });
@@ -5309,14 +5382,17 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function show(v) {
     S.view = v;
     document.querySelectorAll("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-v") === v ? "true" : "false"); });
-    ["dash", "stctl", "faults", "cmp", "incidents", "nonsys", "caps", "kpiw", "audit", "tech", "inputs", "acct", "import", "audlog", "admin"].forEach(function (x) { $("v-" + x).hidden = x !== (v === "complaints" ? "cmp" : v === "kpi" ? "kpiw" : v); });
+    ["dash", "stctl", "faults", "cmp", "incidents", "nonsys", "caps", "kpiw", "audit", "tech", "inputs", "acct", "import", "audlog", "admin"].forEach(function (x) { $("v-" + x).hidden = x !== (v === "complaints" ? "cmp" : v === "kpi" ? "kpiw" : v === "dailysale" ? "acct" : v); });
+    $("acSub").hidden = v === "dailysale";
+    drawGroups();
     if (!S.data) return;
     if (v === "dash") renderDash();
     else if (v === "stctl") renderStCtl();
     else if (v === "audlog") renderAudLog();
     else if (v === "inputs") showSub(S.sub || "expov");
     else if (v === "complaints") showCpSub(S.cpSub || "complaints");
-    else if (v === "acct") showAcSub(S.acSub || "acinv");
+    else if (v === "acct") showAcSub(S.acSub && S.acSub !== "acdaily" ? S.acSub : "acinv");
+    else if (v === "dailysale") showAcSub("acdaily");
     else if (KINDS[v]) buildListView(v);
     else if (v === "admin") renderAdmin();
     else if (v === "kpi") showKpSub(S.kpSub || "kpi");
@@ -5325,6 +5401,31 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     else if (v === "import") $("impManagerOnly").hidden = canEdit("import");
   }
 
+  /* ---- two-level menu: sections (top row) and their pages (second row) ---- */
+  var GROUPS = [
+    { id: "dash", l: "Dashboard", i: "ti-layout-dashboard", v: ["dash"] },
+    { id: "kpi", l: "Station KPI &amp; Targets", i: "ti-chart-bar", v: ["kpi"] },
+    { id: "ops", l: "Operations", i: "ti-bolt", v: ["stctl", "faults", "complaints", "incidents", "nonsys", "import", "dailysale"] },
+    { id: "aud", l: "Audit", i: "ti-clipboard-check", v: ["audit", "caps"] },
+    { id: "acc", l: "Accounting", i: "ti-calculator", v: ["inputs", "acct"] },
+    { id: "tech", l: "Technical", i: "ti-tool", v: ["tech"] },
+    { id: "adm", l: "Admin", i: "ti-settings", v: ["audlog", "admin"] }];
+  var GLAST = {};
+  function grpOf(v) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].v.indexOf(v) >= 0) return GROUPS[i]; return GROUPS[0]; }
+  function drawGroups() {
+    var bar = $("grpTabs"), cur = grpOf(S.view); if (!bar) return;
+    GLAST[cur.id] = S.view;
+    var tabs = $("tabs");
+    bar.innerHTML = GROUPS.map(function (g) {
+      var kids = g.v.map(function (v) { return tabs.querySelector('[data-v="' + v + '"]'); }).filter(function (b) { return b && !b.hidden; });
+      if (!kids.length) return "";
+      var n = kids.reduce(function (t, b) { var c = b.querySelector(".count"); return t + (c && !c.hidden ? +c.textContent || 0 : 0); }, 0);
+      return '<button type="button" data-g="' + g.id + '" aria-selected="' + (g === cur) + '"><i class="ti ' + g.i + '"></i>' + g.l + (n ? ' <span class="count">' + n + "</span>" : "") + "</button>";
+    }).join("");
+    var visible = 0;
+    tabs.querySelectorAll("button[data-v]").forEach(function (b) { var on = cur.v.indexOf(b.getAttribute("data-v")) >= 0; b.classList.toggle("offgrp", !on); if (on && !b.hidden) visible++; });
+    tabs.classList.toggle("single", visible <= 1);
+  }
   function fillStationFilter() {
     var sel = $("fStation"), cur = sel.value || "*";
     var h = '<option value="*">All stations</option><option value="type:VET-owned">VET-owned stations</option><option value="type:Franchised (PNP)">Franchised (PNP) stations</option><option value="type:HSP">Host-site (HSP) stations</option>';
@@ -5355,6 +5456,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       $("whoName").textContent = S.user;
       $("whoRole").textContent = roleLabel(S.role); $("whoRole").hidden = false;
       document.querySelectorAll("#tabs [data-need]").forEach(function (b) { b.hidden = !can(b.getAttribute("data-need")); });
+      drawGroups();
       if (document.querySelector('#tabs [data-v="' + S.view + '"]').hidden) { var first = document.querySelector("#tabs [data-v]:not([hidden])"); S.view = first ? first.getAttribute("data-v") : "dash"; }
       if (j.mustChange) openPw(true);
       fillStationFilter();
@@ -5464,6 +5566,16 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   });
   $("btnRefresh").addEventListener("click", function () { S.sales = null; S.freshSales = true; loadAll({ fresh: true }); });
   $("tabs").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-v]"); if (b) show(b.getAttribute("data-v")); });
+  $("grpTabs").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-g]"); if (!b) return;
+    var g = GROUPS.filter(function (x) { return x.id === b.getAttribute("data-g"); })[0], tabs = $("tabs");
+    var ok = function (v) { var t = tabs.querySelector('[data-v="' + v + '"]'); return t && !t.hidden; };
+    show(GLAST[g.id] && ok(GLAST[g.id]) ? GLAST[g.id] : g.v.filter(ok)[0]);
+  });
+  // keep the section badges in step with the page badges
+  var grpTimer = null;
+  new MutationObserver(function () { if (grpTimer) return; grpTimer = setTimeout(function () { grpTimer = null; drawGroups(); }, 50); })
+    .observe($("tabs"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
   ["fFrom", "fTo"].forEach(function (id) { $(id).addEventListener("change", function () { $("fPreset").value = "custom"; renderDash(); }); });
   ["fPreset", "fCompare", "fStation", "fCmpFrom", "fCmpTo"].forEach(function (id) { $(id).addEventListener("change", renderDash); });
   $("btnExport").addEventListener("click", exportReport);
