@@ -1168,7 +1168,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       var d = String(r.date || "").slice(0, 10); if (!active(r) || d < from || d > to || !set[r.station]) return;
       oi += +r.amount || 0; oiN++;
     });
-    (S.data.rentIncome || []).forEach(function (l) { var d = l[1] + "-01"; if (d < from || d > to || !set[l[2]]) return; oi += +l[3] || 0; oiN++; });   // invoiced rent, dated the 1st of its month
+    tenantIncome().forEach(function (t) { if (t.date < from || t.date > to || !set[t.station]) return; oi += t.amount; oiN++; });   // rent + service charges, on the day the invoice was paid
     n.franRev = Math.round(fr); n.royalty = Math.round(roy); n.royN = royN; n.otherInc = Math.round(oi); n.oiN = oiN;
     n.vetIncome = Math.round(n.totRev - fr + roy + oi);
   }
@@ -2571,6 +2571,29 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var base = type === "Driver" ? "Agent" : type === "Customer" || !type ? "Retail Customer" : type;
     return company ? base + " (" + company + ")" : base;
   }
+  /* Income billed on customer invoices other than charging (rent from Recurring charges + extra service charges)
+     counts on the day the invoice is marked Paid, one line per invoice and station. Invoices from before payment
+     tracking started (no payment status) keep the old rule: rent on the 1st of the month it is for. */
+  function tenantIncome() {
+    var inv = {}; (S.data.invoices || []).forEach(function (r) { if (active(r)) inv[r.id] = r; });
+    var out = {}, add = function (key, o) { if (!out[key]) out[key] = o; else { out[key].amount += o.amount; if (out[key].kinds.indexOf(o.kinds[0]) < 0) out[key].kinds.push(o.kinds[0]); } };
+    var payDay = function (r) { if (!r) return ""; if (r.payStatus === "Paid") return String(r.paidDate || "").slice(0, 10); return ""; };
+    var who = function (r) { var c = r && r.custId ? custById(r.custId) : null; return (c && c.billName) || (r && r.company) || ""; };
+    (S.data.rentIncome || []).forEach(function (l) {
+      var r = inv[l[4]], legacy = r && !r.payStatus, d = legacy ? l[1] + "-01" : payDay(r); if (!d || !r) return;
+      add(l[4] + "|" + l[2], { date: d, station: l[2], amount: +l[3] || 0, inv: l[4], who: who(r), kinds: [legacy ? "Rent " + MONL[+l[1].slice(5) - 1] + " " + l[1].slice(0, 4) : "Rent"] });
+    });
+    Object.keys(inv).forEach(function (id) {
+      var r = inv[id], d = payDay(r); if (!d) return;
+      var m = {}; try { m = JSON.parse(r.notes || "{}"); } catch (e) {}
+      var x = (m.doc || {}).extras || []; if (!x.length) return;
+      var c = r.custId ? custById(r.custId) : null, st = (c && c.station) || "";   // counted at the customer's station
+      x.forEach(function (e) { var amt = +e.amount || 0; if (!amt) return;
+        var lab = { elec: "Electricity", water: "Water supply", mgmt: "Management fee", other: "Other charges" }[e.kind] || "Service charge";
+        add(id + "|" + st, { date: d, station: st, amount: amt, inv: id, who: who(r), kinds: [lab] }); });
+    });
+    return Object.keys(out).map(function (k) { var o = out[k]; o.desc = o.kinds.join(" + ") + (o.who ? " — " + o.who : "") + " (" + o.inv + ")"; return o; });
+  }
   function dailySale(d, sid) {
     var seg = {}, segOrder = [];
     (S.sales.daily || []).forEach(function (r) {
@@ -2583,8 +2606,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       return { item: (r.custType || "Non-system") + (r.company ? " — " + r.company : "") + (r.ref ? " · " + r.ref : ""), qty: +r.kwh || 0, rate: r.kwh ? (+r.revenue || 0) / r.kwh : 0, total: +r.revenue || 0 };
     });
     var oi = (S.data.otherinc || []).filter(function (r) { return active(r) && String(r.date).slice(0, 10) === d && r.station === sid; }).map(function (r) { return { desc: r.description + (r.ref ? " · " + r.ref : ""), amount: +r.amount || 0 }; })
-      .concat((S.data.rentIncome || []).filter(function (l) { return l[1] + "-01" === d && l[2] === sid; }).map(function (l) { var c = (S.data.recurring || []).filter(function (x) { return x.id === l[0]; })[0];
-        return { desc: (c ? c.description : "Recurring charge " + l[0]) + " — " + MONL[+l[1].slice(5) - 1] + " " + l[1].slice(0, 4) + " (invoice " + l[4] + ")", amount: +l[3] || 0 }; }));
+      .concat(tenantIncome().filter(function (t) { return t.date === d && t.station === sid; }).map(function (t) { return { desc: t.desc, amount: t.amount }; }));
     var t1 = energy.reduce(function (t, g) { return t + g.rev; }, 0), t2 = ns.reduce(function (t, x) { return t + x.total; }, 0), t3 = oi.reduce(function (t, x) { return t + x.amount; }, 0);
     return { d: d, sid: sid, energy: energy, ns: ns, oi: oi, t1: t1, t2: t2, t3: t3, kwh: energy.reduce(function (t, g) { return t + g.kwh; }, 0), dur: energy.reduce(function (t, g) { return t + g.dur; }, 0) };
   }
@@ -2592,7 +2614,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var el = $("v-acdaily");
     if (!el.querySelector("#dsDate")) {
       el.innerHTML = '<div class="section-title"><h2>Daily sale report</h2></div>' +
-        '<p class="muted" style="margin-top:0">One report per station and day: 1. energy revenue from system sales by segment (Driver → Agent, Customer → Retail Customer, with the company in brackets), 2. non-system sales, 3. other income, and the daily summary. “All stations” downloads one tab per station that had sales or income that day.</p>' +
+        '<p class="muted" style="margin-top:0">One report per station and day: 1. energy revenue from system sales by segment (Driver → Agent, Customer → Retail Customer, with the company in brackets), 2. non-system sales, 3. other income (Other income entries on their date; rent and service charges billed on invoices on the day the invoice is marked Paid), and the daily summary. With several stations the table ends with the total of all stations. “All stations” downloads one tab per station that had sales or income that day.</p>' +
         '<div class="panel tools"><label class="f"><span>Date</span><input type="date" id="dsDate"></label><label class="f"><span>Stations</span><select id="dsSt">' + acctStationOpts() + '</select></label>' +
         '<div class="inrow" style="align-self:end"><button class="btn" type="button" id="dsX">Download (.xlsx)</button></div></div><div id="dsOut" style="margin-top:12px"></div>';
       $("dsDate").value = addDays(today(), -1);
@@ -2600,6 +2622,18 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       $("dsX").addEventListener("click", function () { withExcel(buildDailyXl, function () { notice("The spreadsheet tool couldn't load. Check the internet connection and try again.", "bad"); }); });
     }
     drawDaily();
+  }
+  function dailyAll(d, L) {
+    var seg = {}, ns = [], oi = [];
+    L.forEach(function (x) {
+      var sh = (S.cfg.stById[x.sid] || {}).short || x.sid;
+      x.energy.forEach(function (g) { var k = g.name; if (!seg[k]) seg[k] = { name: k, kwh: 0, rev: 0, dur: 0, ses: 0 }; seg[k].kwh += g.kwh; seg[k].rev += g.rev; seg[k].dur += g.dur; seg[k].ses += g.ses; });
+      x.ns.forEach(function (g) { ns.push({ item: sh + " — " + g.item, qty: g.qty, rate: g.rate, total: g.total }); });
+      x.oi.forEach(function (g) { oi.push({ desc: sh + " — " + g.desc, amount: g.amount }); });
+    });
+    var energy = Object.keys(seg).sort().map(function (k) { var g = seg[k]; g.price = g.kwh ? g.rev / g.kwh : 0; return g; });
+    var sum = function (k) { return L.reduce(function (t, x) { return t + x[k]; }, 0); };
+    return { d: d, sid: "*", all: true, stations: L, energy: energy, ns: ns, oi: oi, t1: sum("t1"), t2: sum("t2"), t3: sum("t3"), kwh: sum("kwh"), dur: sum("dur") };
   }
   function dailyStations() {
     var d = $("dsDate").value, ids = kpiIds($("dsSt").value);
@@ -2612,9 +2646,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       var L = dailyStations(), sr = S.data.salesRange, h = "";
       if (!sr || sr.last < d) h += '<div class="notice warn">System sales are stored up to ' + (sr ? fDate(sr.last) : "—") + ". Import the Sale Order export for " + fDate(d) + " first.</div>";
       if ((S.sales.daily || []).some(function (r) { return r[0] === d && !r[11] && r[3] !== "" && r[12] === 0; })) h += '<div class="notice info">Some sales for this day were imported before company names and durations were kept, so they show without a company and with 0 duration. Import that day\'s export again to fill them in.</div>';
+      var A = L.length ? dailyAll(d, L) : null;
       h += '<div class="tbl-wrap"><table><thead><tr><th>Station</th><th class="num">Energy kWh</th><th class="num">1. Energy revenue</th><th class="num">2. Non-system</th><th class="num">3. Other income</th><th class="num">Total revenue (KHR)</th></tr></thead><tbody>' +
         (L.length ? L.map(function (x) { return "<tr><td>" + esc(x.sid + " · " + (S.cfg.stById[x.sid] || {}).short) + '</td><td class="num">' + n1(x.kwh) + '</td><td class="num">' + n0(x.t1) + '</td><td class="num">' + n0(x.t2) + '</td><td class="num">' + n0(x.t3) + '</td><td class="num"><b>' + n0(x.t1 + x.t2 + x.t3) + "</b></td></tr>"; }).join("")
-          : '<tr><td colspan="6" class="muted">No sales or other income recorded for ' + fDate(d) + ".</td></tr>") + "</tbody></table></div>";
+          : '<tr><td colspan="6" class="muted">No sales or other income recorded for ' + fDate(d) + ".</td></tr>") + "</tbody>" +
+        (A && L.length > 1 ? '<tfoot><tr class="total"><td>Total all stations (' + L.length + ')</td><td class="num">' + n1(A.kwh) + '</td><td class="num">' + n0(A.t1) + '</td><td class="num">' + n0(A.t2) + '</td><td class="num">' + n0(A.t3) + '</td><td class="num">' + n0(A.t1 + A.t2 + A.t3) + "</td></tr></tfoot>" : "") + "</table></div>";
       out.innerHTML = h; $("dsX").disabled = !L.length;
     }).catch(function (e) { handleError(e, "Loading sales"); });
   }
@@ -2626,9 +2662,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var bd = { style: "thin", color: { argb: "FFBFBFBF" } }, box = { top: bd, bottom: bd, left: bd, right: bd };
     var f = function (o) { var x = { name: "Arial", size: 10 }; for (var k in o) x[k] = o[k]; return x; };
     var KHR = '_("៛"* #,##0.00_);_("៛"* \\(#,##0.00\\);_("៛"* "-"??_);_(@_)', NUM = "#,##0.00";
-    var used = {};
-    L.forEach(function (x) {
-      var s = S.cfg.stById[x.sid] || {}, nm = String(s.short || x.sid).replace(/[\\\/\?\*\[\]:]/g, " ").slice(0, 28); while (used[nm]) nm += "_"; used[nm] = 1;
+    var used = {}, sel0 = $("dsSt"), many = sel0.value === "*" || sel0.value.indexOf("type:") === 0;
+    var sheetOf = function (x) {
+      var s = x.all ? { name: sel0.value === "*" ? "All stations" : sel0.options[sel0.selectedIndex].text, short: "All stations" } : S.cfg.stById[x.sid] || {}, nm = String(s.short || x.sid).replace(/[\\\/\?\*\[\]:]/g, " ").slice(0, 28); while (used[nm]) nm += "_"; used[nm] = 1;
       var ws = wb.addWorksheet(nm, { views: [{ showGridLines: false }] });
       [3.66, 7.44, 36.89, 15.89, 16, 16.33, 21.33].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
       var cell = function (ref, v, font, al, nf) { var c = ws.getCell(ref); c.value = v; if (font) c.font = font; if (al) c.alignment = al; if (nf) c.numFmt = nf; return c; };
@@ -2649,7 +2685,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       rowB([["B", "Subtotal"], ["D", { formula: "SUM(D" + e0 + ":D" + e1 + ")", result: x.kwh }, NUM], ["E", ""], ["F", { formula: "SUM(F" + e0 + ":F" + e1 + ")", result: x.dur }, '#,##0.00" min"'], ["G", { formula: "SUM(G" + e0 + ":G" + e1 + ")", result: x.t1 }, KHR]], true);
       ws.getCell("C" + (r - 1)).border = box; var s1 = r - 1; r++;
       cell("B" + r, "2. Non-System Energy Revenue", f({ bold: true })); r++;
-      head([["B", "Nº"], ["C", "Item / Service", "D"], ["E", "Quantity (kWh)"], ["F", "Rate (៛)"], ["G", "Total Payment (៛)"]]);
+      head([["B", "Nº"], ["C", "Item / Service", "D"], ["E", "Total Power (kWh)"], ["F", "Pricing (៛/kWh)"], ["G", "Total Payment (៛)"]]);
       var n0r = r;
       (x.ns.length ? x.ns : [{ item: "", qty: "", rate: "", total: "" }]).forEach(function (g, i) { rowB([["B", x.ns.length ? i + 1 : ""], ["C", g.item, null, "left", "D"], ["E", g.qty, NUM], ["F", g.rate, KHR], ["G", g.total, NUM]]); ws.getCell("D" + (r - 1)).border = box; });
       var n1r = r - 1;
@@ -2664,6 +2700,15 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       ws.mergeCells("B" + r + ":D" + r);
       rowB([["B", "Subtotal"], ["E", { formula: "SUM(E" + o0 + ":E" + o1 + ")", result: x.t3 }, KHR]], true);
       ["C", "D"].forEach(function (cl) { ws.getCell(cl + (r - 1)).border = box; }); var s3 = r - 1; r++;
+      if (x.all) {
+        cell("B" + r, "Revenue by Station", f({ bold: true })); r++;
+        head([["B", "Nº"], ["C", "Station"], ["D", "Total Power (kWh)"], ["E", "1. Energy (៛)"], ["F", "2. Non-System + 3. Other (៛)"], ["G", "Total Revenue (៛)"]]);
+        var b0 = r;
+        x.stations.forEach(function (y, i) { rowB([["B", i + 1], ["C", y.sid + " · " + ((S.cfg.stById[y.sid] || {}).short || ""), null, "left"], ["D", y.kwh, NUM], ["E", y.t1, NUM], ["F", y.t2 + y.t3, NUM], ["G", { formula: "E" + r + "+F" + r, result: y.t1 + y.t2 + y.t3 }, NUM]]); });
+        var b1 = r - 1;
+        rowB([["B", "Total all stations", null, "center", "C"], ["D", { formula: "SUM(D" + b0 + ":D" + b1 + ")", result: x.kwh }, NUM], ["E", { formula: "SUM(E" + b0 + ":E" + b1 + ")", result: x.t1 }, KHR], ["F", { formula: "SUM(F" + b0 + ":F" + b1 + ")", result: x.t2 + x.t3 }, KHR], ["G", { formula: "SUM(G" + b0 + ":G" + b1 + ")", result: x.t1 + x.t2 + x.t3 }, KHR]], true);
+        r++;
+      }
       cell("B" + r, "Daily Revenue Summary", f({ bold: true })); r++;
       head([["B", "Revenue Stream", "C"], ["D", "Amount (៛)"]]);
       var sumRow = function (label, formula, result, bold) { ws.mergeCells("B" + r + ":C" + r); var a = cell("B" + r, label, f({ size: 11, bold: !!bold }), { vertical: "middle" }); a.border = box; ws.getCell("C" + r).border = box;
@@ -2682,7 +2727,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         cell(cols[i][0] + (r + 5), sg.title + (sg.name ? " — " + sg.name : ""), f({ size: 11, bold: true }));
       });
       ws.pageSetup = { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }, printArea: "A1:G" + (r + 6) };
-    });
+    };
+    L.forEach(sheetOf);
     return wb.xlsx.writeBuffer().then(arialZip).then(function (buf) {
       var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), url = URL.createObjectURL(blob), a = document.createElement("a");
       var sel = $("dsSt"); a.href = url; a.download = "Daily_Sale_" + $("dsDate").value + "_" + (sel.value === "*" ? "All_stations" : sel.options[sel.selectedIndex].text.replace(/[^A-Za-z0-9]+/g, "_")) + ".xlsx";
