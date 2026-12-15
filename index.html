@@ -245,6 +245,8 @@ html:has(body.printing-dash), body.printing-dash, body.printing-dash #printArea 
 .pd-panel { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; break-inside: avoid; } .pd-panel h3 { margin: 0 0 4px; font-size: 12px; }
 .xtbl input { width: 100%; min-width: 0; padding: 4px 6px; } .xtbl .xnum { width: 96px; text-align: right; } .xtbl .xunit { width: 64px; } .xtbl .xdesc { min-width: 220px; } .xtbl tr.xbad td { background: rgba(220,38,38,.07); }
 tr.sec td { background: var(--rep-soft, #FDE9D9); } tr.total.gt td { border-top: 2px solid var(--ink); font-size: 1.03em; }
+.bctbl td.bc, .bctbl th.c { text-align: center; width: 70px; } .bctbl td.ok { color: var(--ok); font-weight: 700; } .bctbl td.bad { background: rgba(220,38,38,.09); color: var(--crit); font-weight: 700; }
+.bctbl td.wait { color: #b7791f; } .bctbl td.ex, .bctbl td.no { color: var(--muted, #888); } .bcb { white-space: nowrap; border: 1px solid var(--crit); color: var(--crit); background: #fff; border-radius: 10px; padding: 1px 8px; font-weight: 700; cursor: pointer; }
 .xsum { margin: 12px 0 0 auto; min-width: 300px; border-collapse: collapse; } .xsum td { padding: 3px 8px; } .xsum tr.g td { font-weight: 700; border-top: 1.5px solid var(--text, #222); font-size: 1.05em; }
 .iv-items tr.iv-sec td { background: #eef6f6; padding-top: 6px; } .iv-items tr.iv-sub td { font-weight: 700; border-top: 1px solid #9bb; }
 .multi { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--card); }
@@ -1462,6 +1464,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       (kind === "customers" ? "" : '<label class="f"><span>From</span><input type="date" data-lf="from"></label><label class="f"><span>To</span><input type="date" data-lf="to"></label>') +
       '<label class="f grow"><span>Search</span><input type="search" data-lf="q" placeholder="' + (kind === "customers" ? "Name, category, phone…" : "ID, charger, description, people…") + '"></label>' + (kind === "caps" ? '<button class="btn ghost" type="button" id="capX" style="align-self:end"><i class="ti ti-file-spreadsheet"></i> Audits + CAP (.xlsx)</button>' : "") + "</div>" +
       '<p class="small muted" data-count style="margin:8px 0"></p><div class="tbl-wrap" data-list></div>';
+    if (kind === "bills") el.innerHTML = el.innerHTML.replace('<div class="panel tools noprint">', '<div id="billChk"></div><div class="panel tools noprint">');
     el.querySelectorAll("[data-lf]").forEach(function (inp) {
       inp.value = f[inp.getAttribute("data-lf")];
       inp.addEventListener(inp.tagName === "INPUT" && inp.type === "search" ? "input" : "change", function () { f[inp.getAttribute("data-lf")] = inp.value; renderList(kind); });
@@ -1615,6 +1618,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
 
   function renderList(kind) {
     var el = $("v-" + kind); if (!el.querySelector("[data-list]")) return;
+    if (kind === "bills") drawBillChk();
     var now = Date.now(), rows = filteredRecords(kind), cols = listColumns(kind, now);
     el.querySelector("[data-count]").textContent = rows.length + " record" + (rows.length === 1 ? "" : "s") + (rows.length > 500 ? " — showing the newest 500; narrow the filter or download CSV for all" : "");
     el.querySelector("[data-list]").innerHTML = "<table><thead><tr>" + cols.head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
@@ -1622,6 +1626,54 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         : '<tr><td colspan="' + cols.head.length + '" class="muted">No records match.</td></tr>') + "</tbody></table>";
   }
 
+  /* Months with sales but no electricity bill. A month counts as missing once "Bill missing after (days)" (Settings › General,
+     default 10) have passed in the following month. Stations of the energy-loss exempt types (PNP) and those listed in
+     "Bill check exempt stations" are skipped; "Bill check from" (yyyy-mm) ignores older months. */
+  function billCfg() {
+    var g = S.cfg.general || {}, gv = g["Bill missing after (days)"], fr = String(g["Bill check from"] || "").slice(0, 7);
+    var ex = String(g["Energy-loss exempt types"] || "PNP").split(",").map(function (x) { return x.trim().toUpperCase().replace(/\s/g, ""); }).filter(String);
+    var exSt = String(g["Bill check exempt stations"] || "").split(",").map(function (x) { return x.trim(); }).filter(String);
+    return { grace: gv === "" || gv === undefined || isNaN(+gv) ? 10 : +gv, from: /^\d{4}-\d{2}$/.test(fr) ? fr : "", isEx: function (sid) { var s = S.cfg.stById[sid] || {}; return exSt.indexOf(sid) >= 0 || ex.some(function (t) { return String(s.type || "").toUpperCase().replace(/\s/g, "").indexOf(t) >= 0; }); } };
+  }
+  function billState(sid, mo) {
+    var C = billCfg(), td = today();
+    var bills = (S.data.bills || []).filter(function (b) { return active(b) && b.station === sid && String(b.month).slice(0, 7) === mo; });
+    var kwh = (S.data.salesMonths || []).filter(function (m) { return m[0] === mo && m[1] === sid; }).reduce(function (t, m) { return t + m[2]; }, 0);
+    var due = addDays(monthEnd(mo + "-01"), C.grace);
+    if (bills.length) return { s: "ok", bills: bills, kwh: kwh };
+    if (!(kwh > 0)) return { s: "none", kwh: 0 };
+    if (C.isEx(sid)) return { s: "exempt", kwh: kwh };
+    if (C.from && mo < C.from) return { s: "before", kwh: kwh };
+    return { s: td > due ? "missing" : "waiting", kwh: kwh, due: due };
+  }
+  function billGaps() {
+    if (!S.data.salesMonths || !S.data.bills) return [];
+    var seen = {}, out = [];
+    S.data.salesMonths.forEach(function (m) { var k = m[1] + "|" + m[0]; if (seen[k]) return; seen[k] = 1; var x = billState(m[1], m[0]); if (x.s === "missing") out.push({ sid: m[1], mo: m[0], kwh: x.kwh }); });
+    return out;
+  }
+  function drawBillChk() {
+    var box = $("billChk"); if (!box) return;
+    var cur = today().slice(0, 7), months = []; for (var i = 6; i >= 1; i--) months.push(monthAdd(cur + "-01", -i).slice(0, 7));
+    var ids = S.data.stations.map(function (s) { return s.id; }).filter(function (id) { return months.some(function (mo) { return billState(id, mo).s !== "none"; }); });
+    var gaps = billGaps(), edit = canEdit("inputs"), C = billCfg();
+    var cell = function (sid, mo) {
+      var x = billState(sid, mo), t = x.kwh ? n0(x.kwh) + " kWh sold" : "no sales";
+      if (x.s === "ok") return '<td class="bc ok" title="' + esc(x.bills.map(function (b) { return b.id + (b.invoice ? " · " + b.invoice : "") + " · " + n0(b.kwh) + " kWh billed"; }).join("\n") + " — " + t) + '">✓' + (x.bills.length > 1 ? "<sup>" + x.bills.length + "</sup>" : "") + "</td>";
+      if (x.s === "missing") return '<td class="bc bad" title="No bill — ' + t + '">' + (edit ? '<button type="button" class="bcb" data-billnew="' + esc(sid + "|" + mo) + '">✗ add</button>' : "✗") + "</td>";
+      if (x.s === "waiting") return '<td class="bc wait" title="Bill expected by ' + fDate(x.due) + " — " + t + '">…</td>';
+      if (x.s === "exempt") return '<td class="bc ex" title="Exempt — ' + t + '">ex</td>';
+      if (x.s === "before") return '<td class="bc ex" title="Before Bill check from — ' + t + '">·</td>';
+      return '<td class="bc no" title="No sales">—</td>';
+    };
+    box.innerHTML = '<div class="panel" style="margin-bottom:12px"><div class="section-title" style="margin:0 0 6px"><h3 style="margin:0">Bill checklist — last 6 months</h3>' +
+      '<span class="small ' + (gaps.length ? "" : "muted") + '">' + (gaps.length ? '<b style="color:var(--crit)">' + gaps.length + " missing</b>" : "Nothing missing") + "</span></div>" +
+      '<p class="small muted" style="margin:0 0 8px">A station with sales in a month needs a bill for that month. ✓ bill entered (small number = more than one) · <span style="color:var(--crit)">✗</span> sales but no bill, ' + C.grace + ' days into the next month · … still waiting for the bill · ex exempt · — no sales. Hover a cell for details.</p>' +
+      '<div class="tbl-wrap"><table class="nosort bctbl"><thead><tr><th>Station</th>' + months.map(function (mo) { return '<th class="c">' + MON[+mo.slice(5) - 1] + " " + mo.slice(2, 4) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      ids.map(function (id) { return "<tr><td>" + esc(id + " · " + ((S.cfg.stById[id] || {}).short || "")) + "</td>" + months.map(function (mo) { return cell(id, mo); }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
+      (gaps.some(function (g) { return months.indexOf(g.mo) < 0; }) ? '<p class="small" style="margin:6px 0 0;color:var(--crit)">Also missing before ' + MON[+months[0].slice(5) - 1] + " " + months[0].slice(0, 4) + ": " + gaps.filter(function (g) { return months.indexOf(g.mo) < 0; }).map(function (g) { return esc(g.sid + " " + g.mo); }).join(", ") + ".</p>" : "") + "</div>";
+    box.querySelectorAll("[data-billnew]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-billnew").split("|"); openRecord("bills"); var F = $("formRec").elements; if (F.station) F.station.value = p[0]; if (F.month) F.month.value = p[1]; if (F.station) F.station.dispatchEvent(new Event("change")); }; });
+  }
   function updateCounts() {
     if (!S.data) return;
     var now = Date.now();
@@ -1632,7 +1684,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     set("cntFaults", f, "open faults"); set("cntComplaints", c, "overdue complaints"); set("cntIncidents", i, "open incidents");
     set("cntTech", S.data.maint ? S.data.maint.filter(function (x) { return active(x) && (canEdit("techapp") ? x.logStatus === "Submitted" : x.logStatus === "Returned"); }).length : 0, canEdit("techapp") ? "logs waiting for your approval" : "logs returned for correction");
     var ob = S.data.bills && can("inputs") ? overdueOf("bills").length : 0, oe = S.data.expenses && can("inputs") ? overdueOf("expenses").length : 0, oi = S.data.invoices && can("acct") ? overdueOf("invoices").length : 0;
-    set("cntInputs", ob + oe, "overdue bills and expenses"); set("cntBills", ob, "overdue electricity bills"); set("cntExp", oe, "overdue expenses");
+    var mb = S.data.bills && can("inputs") ? billGaps().length : 0;
+    set("cntInputs", ob + oe + mb, "overdue bills and expenses" + (mb ? ", " + mb + " missing electricity bill(s)" : "")); set("cntBills", ob + mb, (ob ? ob + " overdue" : "") + (ob && mb ? ", " : "") + (mb ? mb + " missing (sales but no bill)" : "")); set("cntExp", oe, "overdue expenses");
     set("cntAcct", oi, "overdue invoices"); set("cntInv", oi, "overdue invoices");
     set("cntCaps", S.data.caps ? S.data.caps.filter(function (x) { return active(x) && capInfo(x).overdue; }).length : 0, "overdue corrective actions");
   }
@@ -1645,7 +1698,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (id && !rec) { notice("Record " + esc(id) + " was not found. Select Refresh.", "bad"); return; }
     ED.kind = kind; ED.rec = rec;
     $("recTitle").textContent = rec ? K.label + " " + rec.id : "New " + K.label.toLowerCase();
-    $("recErr").textContent = "";
+    $("recErr").textContent = ""; if ($("billExtraBox")) $("billExtraBox").remove();
     var html = "";
     K.fields.forEach(function (f) {
       var v = rec ? (f.get ? f.get(rec) : rec[f.k]) : (f.def === "user" ? S.user : f.t === "dt" && f.req && f.now ? nowStr() : "");
@@ -1793,7 +1846,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (ED.kind === "incidents") { chk("occurred", "reported", "Reported is before Occurred."); chk("occurred", "closed", "Closed is before Occurred."); if (r.closed && !r.capa) throw "Add the corrective / preventive action before closing the incident."; }
     } catch (msg) { $("recErr").textContent = msg; return; }
     if (ED.rec) { r.id = ED.rec.id; r.updated = ED.rec.updated; }
-    $("recSave").disabled = true; $("recErr").textContent = "Saving…";
+    if (ED.kind === "bills" && $("billExtraOk") && $("billExtraOk").checked) {
+      r.extraReason = $("billExtraWhy").value.trim();
+      if (!r.extraReason) { $("billExtraWhy").focus(); return; }
+    }
+    $("recSave").disabled = true; if (!$("billExtraOk")) $("recErr").textContent = "Saving…";
     if (ED.kind === "station") {
       setSync("busy", "Saving…");
       api({ action: "saveStation", station: r }).then(function (j) {
@@ -1819,7 +1876,18 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     }).catch(function (e) {
       $("recSave").disabled = false;
       if (e && e.code === "signed_out") { $("dlgRec").close(); handleError(e); return; }
-      $("recErr").textContent = errText(e) + (e && e.code === "conflict" ? "" : " Your entry is still here — try Save again.");
+      var et = errText(e);
+      if (ED.kind === "bills" && et.indexOf("[[BILLMONTH]]") >= 0) {
+        // a second bill for the same station and month: allowed only with a reason
+        $("recErr").textContent = "";
+        var bx = $("billExtraBox"); if (!bx) { bx = document.createElement("div"); bx.id = "billExtraBox"; $("recErr").parentNode.insertBefore(bx, $("recErr")); }
+        bx.innerHTML = '<div class="notice warn" style="margin:10px 0 6px">' + esc(et.replace("[[BILLMONTH]]", "")) + " If this is a different bill (a second meter, a top-up invoice…), tick the box and give the reason; otherwise open the existing bill instead.</div>" +
+          '<label style="display:inline-flex;gap:8px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" id="billExtraOk" style="width:auto;margin:0"> This is an additional bill for the same month</label>' +
+          '<input id="billExtraWhy" maxlength="200" placeholder="Reason, e.g. second meter (charger 3–4)" style="width:100%;margin-top:6px">';
+        $("recSave").disabled = false; setSync("ok", ""); return;
+      }
+      if ($("billExtraBox")) $("billExtraBox").remove();
+      $("recErr").textContent = et + (e && e.code === "conflict" ? "" : " Your entry is still here — try Save again.");
       setSync("err", "Save failed " + timeNow());
     });
   }
