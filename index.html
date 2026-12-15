@@ -244,6 +244,7 @@ html:has(body.printing-dash), body.printing-dash, body.printing-dash #printArea 
 .pd-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .pd-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pd-panel { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; break-inside: avoid; } .pd-panel h3 { margin: 0 0 4px; font-size: 12px; }
 .xtbl input { width: 100%; min-width: 0; padding: 4px 6px; } .xtbl .xnum { width: 96px; text-align: right; } .xtbl .xunit { width: 64px; } .xtbl .xdesc { min-width: 220px; } .xtbl tr.xbad td { background: rgba(220,38,38,.07); }
+tr.sec td { background: var(--rep-soft, #FDE9D9); } tr.total.gt td { border-top: 2px solid var(--ink); font-size: 1.03em; }
 .xsum { margin: 12px 0 0 auto; min-width: 300px; border-collapse: collapse; } .xsum td { padding: 3px 8px; } .xsum tr.g td { font-weight: 700; border-top: 1.5px solid var(--text, #222); font-size: 1.05em; }
 .iv-items tr.iv-sec td { background: #eef6f6; padding-top: 6px; } .iv-items tr.iv-sub td { font-weight: 700; border-top: 1px solid #9bb; }
 .multi { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--card); }
@@ -3214,25 +3215,112 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   /* Bills & expenses → Staff extra benefits: monthly overtime, public holidays worked and bonuses, per station */
   function renderBenefits() {
     var el = $("v-benefits");
-    if (!SC.bnSt || !S.cfg.stById[SC.bnSt]) SC.bnSt = SC.id && S.cfg.stById[SC.id] ? SC.id : (S.data.stations[0] || {}).id;
+    if (!SC.bnSt || (SC.bnSt !== "*" && !S.cfg.stById[SC.bnSt])) SC.bnSt = SC.id && S.cfg.stById[SC.id] ? SC.id : (S.data.stations[0] || {}).id;
     if (!SC.otMonth) SC.otMonth = monthAdd(today().slice(0, 8) + "01", -1).slice(0, 7);
     el.innerHTML = '<div class="section-title"><h2><i class="ti ti-gift"></i> Staff extra benefits</h2></div>' +
       '<p class="muted" style="margin-top:0">Overtime, public holidays worked and bonuses / other benefits, entered each month for every person who worked at the station. Base salaries are not entered here — they come from the staff records in Station control.</p>' +
-      '<div class="panel tools noprint"><label class="f"><span>Station</span><select id="bnSt">' + stationOptions(false) + '</select></label><label class="f"><span>Month</span><input type="month" id="otMonth" value="' + esc(SC.otMonth) + '"></label></div>' +
+      '<div class="panel tools noprint"><label class="f"><span>Station</span><select id="bnSt">' + stationOptions(true) + '</select></label><label class="f"><span>Month</span><input type="month" id="otMonth" value="' + esc(SC.otMonth) + '"></label>' +
+      '<label id="bnOnlyW" style="align-self:end;display:flex;align-items:center;gap:6px;padding-bottom:9px;white-space:nowrap"><input type="checkbox" id="bnOnly"' + (SC.bnOnly ? " checked" : "") + '> Only people with extra pay</label>' +
+      '<div class="inrow" style="align-self:end"><button class="btn ghost" type="button" id="bnX"><i class="ti ti-download"></i> Download (.xlsx)</button></div></div>' +
       '<div id="scOt" class="panel" style="margin-top:12px"></div>';
     $("bnSt").value = SC.bnSt;
     $("bnSt").onchange = function () { SC.bnSt = this.value; drawOtGrid(SC.bnSt); };
+    $("bnOnly").onchange = function () { SC.bnOnly = this.checked; drawOtGrid(SC.bnSt); };
+    $("bnX").onclick = function () { withExcel(buildBenefitsXl, function () { notice("The spreadsheet tool couldn't load. Check the internet connection and try again.", "bad"); }); };
     $("otMonth").onchange = function () { if (this.value) { SC.otMonth = this.value; drawOtGrid(SC.bnSt); } };
     drawOtGrid(SC.bnSt);
   }
-  function drawOtGrid(sid) {
-    var box = $("scOt"); if (!box) return;
-    var mo = SC.otMonth, m0 = mo + "-01", me = monthEnd(m0), P = S.cfg.pay, edit = canEdit("staff");
-    var people = (S.data.staff || []).filter(function (m) {
+  // everyone who worked at a station in a month (or has benefits entered there)
+  function otPeople(sid, mo) {
+    var m0 = mo + "-01", me = monthEnd(m0);
+    return (S.data.staff || []).filter(function (m) {
       if (!active(m) || m.start > me) return false;
       for (var d = m0; d <= me; d = addDays(d, 1)) { var x = staffState(m, d); if (x.station === sid && x.status !== "Left" && x.status !== "Not started") return true; }
       return (S.data.staffot || []).some(function (t) { return active(t) && t.staff === m.id && t.month === mo && t.station === sid; });
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  // the month's benefits, station by station (all stations, or one), as saved
+  function otReport(sel, mo) {
+    var me = monthEnd(mo + "-01"), ids = sel === "*" ? S.data.stations.map(function (s) { return s.id; }) : [sel];
+    return ids.map(function (sid) {
+      var rows = otPeople(sid, mo).map(function (m) {
+        var t = (S.data.staffot || []).filter(function (x) { return active(x) && x.staff === m.id && x.month === mo && x.station === sid; })[0] || {};
+        var v = otPay(m, { month: mo, ot: t.ot, hol: t.hol, bonus: t.bonus });
+        return { m: m, pos: staffState(m, me).position || "", otH: +t.ot || 0, holD: +t.hol || 0, note: t.notes || "", sal: v.sal, hr: v.hr, ot: v.ot, hol: v.hol, bonus: v.bonus, tot: v.ot + v.hol + v.bonus };
+      }).filter(function (r) { return !SC.bnOnly || r.tot > 0; });
+      var T = rows.reduce(function (a, r) { a.otH += r.otH; a.holD += r.holD; a.ot += r.ot; a.hol += r.hol; a.bonus += r.bonus; a.tot += r.tot; return a; }, { otH: 0, holD: 0, ot: 0, hol: 0, bonus: 0, tot: 0 });
+      return { sid: sid, rows: rows, T: T };
+    }).filter(function (g) { return g.rows.length; });
+  }
+  function drawOtAll() {
+    var box = $("scOt"), mo = SC.otMonth, P = S.cfg.pay, G = otReport("*", mo);
+    var d$ = function (v) { return v ? "$" + v.toFixed(2) : "—"; }, nn = function (v) { return v ? String(Math.round(v * 100) / 100) : "—"; };
+    var GT = G.reduce(function (a, g) { ["otH", "holD", "ot", "hol", "bonus", "tot"].forEach(function (k) { a[k] += g.T[k]; }); a.n += g.rows.length; return a; }, { otH: 0, holD: 0, ot: 0, hol: 0, bonus: 0, tot: 0, n: 0 });
+    box.innerHTML = '<h3 style="margin:0 0 6px">All stations — ' + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "</h3>" +
+      '<p class="small muted" style="margin:0 0 8px">View only — to enter or change benefits, pick one station. OT hour = salary ÷ ' + P.hours + " h" + (P.ot !== 1 ? " × " + P.ot : "") + "; public holiday worked = $" + n0(P.hol) + " per day; salary = the rate in force at the end of the month.</p>" +
+      (G.length ? '<div class="tbl-wrap"><table class="nosort"><thead><tr><th>Staff</th><th class="num">Salary</th><th class="num">Hourly rate</th><th class="num">OT hours</th><th class="num">Holiday days</th><th class="num">OT pay</th><th class="num">Holiday pay</th><th class="num">Bonus / other</th><th class="num">Total extra</th><th>Note</th></tr></thead><tbody>' +
+        G.map(function (g) {
+          return '<tr class="sec"><td colspan="10"><b>' + esc(g.sid + " · " + ((S.cfg.stById[g.sid] || {}).short || "")) + "</b> <span class=\"small muted\">" + g.rows.length + " staff</span></td></tr>" +
+            g.rows.map(function (r) { return "<tr><td>" + esc(r.m.name) + '<div class="small muted">' + esc(r.pos) + '</div></td><td class="num">$' + n0(r.sal) + '</td><td class="num">$' + r.hr.toFixed(2) + '</td><td class="num">' + nn(r.otH) + '</td><td class="num">' + nn(r.holD) + '</td><td class="num">' + d$(r.ot) + '</td><td class="num">' + d$(r.hol) + '</td><td class="num">' + d$(r.bonus) + '</td><td class="num"><b>' + d$(r.tot) + "</b></td><td class=\"small\">" + esc(r.note) + "</td></tr>"; }).join("") +
+            '<tr class="total"><td colspan="3">Subtotal ' + esc((S.cfg.stById[g.sid] || {}).short || g.sid) + '</td><td class="num">' + nn(g.T.otH) + '</td><td class="num">' + nn(g.T.holD) + '</td><td class="num">' + d$(g.T.ot) + '</td><td class="num">' + d$(g.T.hol) + '</td><td class="num">' + d$(g.T.bonus) + '</td><td class="num">' + d$(g.T.tot) + "</td><td></td></tr>";
+        }).join("") + '</tbody><tfoot><tr class="total gt"><td colspan="3">Grand total — ' + G.length + " station" + (G.length === 1 ? "" : "s") + ", " + GT.n + ' staff</td><td class="num">' + nn(GT.otH) + '</td><td class="num">' + nn(GT.holD) + '</td><td class="num">' + d$(GT.ot) + '</td><td class="num">' + d$(GT.hol) + '</td><td class="num">' + d$(GT.bonus) + '</td><td class="num">' + d$(GT.tot) + "</td><td></td></tr></tfoot></table></div>"
+        : '<p class="muted">' + (SC.bnOnly ? "Nobody has extra pay entered for " : "Nobody worked at any station in ") + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + ".</p>");
+  }
+  function buildBenefitsXl(EJ) {
+    var mo = SC.otMonth, sel = SC.bnSt, G = otReport(sel, mo); if (!G.length) { notice("Nothing to download for this month.", "bad"); return Promise.resolve(); }
+    var wb = new EJ.Workbook(); wb.creator = "VET-ENERGY Daily Operation Record";
+    var ws = wb.addWorksheet("Staff benefits " + mo, { views: [{ showGridLines: false, state: "frozen", ySplit: 5 }] });
+    var OR = "FFC65911", SOFT = "FFFDE9D9", bd = { style: "thin", color: { argb: "FFBFBFBF" } }, box = { top: bd, bottom: bd, left: bd, right: bd };
+    var f = function (o) { var x = { name: "Arial", size: 10 }; for (var k in o) x[k] = o[k]; return x; }, USD = '"$"#,##0.00', NUM = "#,##0.##";
+    [5, 26, 20, 11, 11, 10, 10, 12, 12, 13, 13, 30].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+    var logo = wb.addImage({ base64: VET_LOGO_KH, extension: "png" }); ws.getRow(1).height = 60; ws.addImage(logo, { tl: { col: 0.1, row: 0.1 }, ext: { width: 230, height: 54 }, editAs: "oneCell" });
+    ws.getCell("A2").value = "Staff Extra Benefits — " + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4); ws.getCell("A2").font = f({ size: 18, color: { argb: "FFE36C09" } }); ws.getRow(2).height = 26;
+    ws.getCell("A3").value = (sel === "*" ? "All stations" : stName(sel)) + " · OT hour = salary ÷ " + S.cfg.pay.hours + " h" + (S.cfg.pay.ot !== 1 ? " × " + S.cfg.pay.ot : "") + " · Public holiday worked = $" + S.cfg.pay.hol + " per day · Salary = rate in force at the end of the month";
+    ws.getCell("A3").font = f({ size: 9, color: { argb: "FF666666" } });
+    var hd = ["Nº", "Staff", "Position", "Salary (USD)", "Hourly rate", "OT hours", "Holiday days", "OT pay (USD)", "Holiday pay (USD)", "Bonus / other (USD)", "Total extra (USD)", "Note"];
+    var r = 5; hd.forEach(function (h, i) { var c = ws.getRow(r).getCell(i + 1); c.value = h; c.font = f({ bold: true, color: { argb: "FFFFFFFF" } }); c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: OR } }; c.alignment = { horizontal: "center", vertical: "middle", wrapText: true }; c.border = box; });
+    ws.getRow(r).height = 30; r++;
+    var subRows = [], no = 0;
+    G.forEach(function (g) {
+      ws.mergeCells("A" + r + ":L" + r); var h = ws.getCell("A" + r); h.value = g.sid + " · " + ((S.cfg.stById[g.sid] || {}).name || (S.cfg.stById[g.sid] || {}).short || ""); h.font = f({ bold: true }); h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SOFT } }; h.border = box; r++;
+      var r0 = r;
+      g.rows.forEach(function (x) {
+        no++;
+        var vals = [no, x.m.name, x.pos, x.sal, { formula: "D" + r + "/" + S.cfg.pay.hours, result: x.hr }, x.otH || null, x.holD || null,
+          { formula: "F" + r + "*E" + r + "*" + S.cfg.pay.ot, result: x.ot }, { formula: "G" + r + "*" + S.cfg.pay.hol, result: x.hol }, x.bonus || null, { formula: "H" + r + "+I" + r + "+J" + r, result: x.tot }, x.note];
+        vals.forEach(function (v, i) { var c = ws.getRow(r).getCell(i + 1); c.value = v; c.font = f(i === 10 ? { bold: true } : {}); c.border = box; c.alignment = { vertical: "middle", horizontal: i === 1 || i === 2 || i === 11 ? "left" : i === 0 ? "center" : "right", wrapText: i === 11 };
+          if (i === 3 || i === 4 || (i >= 7 && i <= 10)) c.numFmt = USD; if (i === 5 || i === 6) c.numFmt = NUM; });
+        r++;
+      });
+      var r1 = r - 1;
+      ws.mergeCells("A" + r + ":E" + r); var st = ws.getCell("A" + r); st.value = "Subtotal " + ((S.cfg.stById[g.sid] || {}).short || g.sid); st.font = f({ bold: true }); st.alignment = { horizontal: "right" };
+      var KM = { F: "otH", G: "holD", H: "ot", I: "hol", J: "bonus", K: "tot" };
+      "FGHIJK".split("").forEach(function (col) { var c = ws.getCell(col + r); c.value = { formula: "SUM(" + col + r0 + ":" + col + r1 + ")", result: g.T[KM[col]] }; c.numFmt = col === "F" || col === "G" ? NUM : USD; c.font = f({ bold: true }); });
+      for (var i = 1; i <= 12; i++) ws.getRow(r).getCell(i).border = box;
+      subRows.push(r); r++;
+    });
+    ws.mergeCells("A" + r + ":E" + r); var gt = ws.getCell("A" + r); gt.value = "GRAND TOTAL — " + G.length + " station" + (G.length === 1 ? "" : "s") + ", " + no + " staff"; gt.font = f({ bold: true, size: 11 }); gt.alignment = { horizontal: "right" };
+    var KM2 = { F: "otH", G: "holD", H: "ot", I: "hol", J: "bonus", K: "tot" };
+    "FGHIJK".split("").forEach(function (col) { var c = ws.getCell(col + r); c.value = { formula: subRows.map(function (x) { return col + x; }).join("+"), result: G.reduce(function (t, g) { return t + g.T[KM2[col]]; }, 0) }; c.numFmt = col === "F" || col === "G" ? NUM : USD; c.font = f({ bold: true, size: 11 }); });
+    for (var i2 = 1; i2 <= 12; i2++) { var cc = ws.getRow(r).getCell(i2); cc.border = { top: { style: "medium" }, bottom: { style: "double" }, left: bd, right: bd }; cc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: SOFT } }; }
+    r += 3;
+    var sigs = [["Prepared By:", "Accountant & Admin"], ["Verified By:", "Operations Manager"], ["Approved By:", "Chief Operating Officer"]], cols = [["B", "C"], ["E", "H"], ["J", "L"]];
+    sigs.forEach(function (sg, i) { ws.getCell(cols[i][0] + r).value = sg[0]; ws.getCell(cols[i][0] + r).font = f({ size: 11 });
+      ws.mergeCells(cols[i][0] + (r + 4) + ":" + cols[i][1] + (r + 4)); ws.getCell(cols[i][0] + (r + 4)).border = { bottom: { style: "thin" } };
+      ws.getCell(cols[i][0] + (r + 5)).value = sg[1]; ws.getCell(cols[i][0] + (r + 5)).font = f({ size: 11, bold: true }); });
+    ws.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "5:5", margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } };
+    return wb.xlsx.writeBuffer().then(arialZip).then(function (buf) {
+      var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = "Staff_Benefits_" + mo + "_" + (sel === "*" ? "All_stations" : String((S.cfg.stById[sel] || {}).short || sel).replace(/[^A-Za-z0-9]+/g, "_")) + ".xlsx";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    });
+  }
+  function drawOtGrid(sid) {
+    var box = $("scOt"); if (!box) return;
+    if ($("bnOnlyW")) $("bnOnlyW").style.display = sid === "*" ? "flex" : "none";
+    if (sid === "*") { drawOtAll(); return; }
+    var mo = SC.otMonth, m0 = mo + "-01", me = monthEnd(m0), P = S.cfg.pay, edit = canEdit("staff");
+    var people = otPeople(sid, mo);
     var cur = function (m) { return (S.data.staffot || []).filter(function (t) { return active(t) && t.staff === m.id && t.month === mo && t.station === sid; })[0]; };
     var inp = function (k, v, step, w) { return '<input type="number" min="0" step="' + step + '" data-ot="' + k + '" value="' + (v === undefined || v === "" || +v === 0 ? "" : esc(String(v))) + '" style="width:' + w + 'px;text-align:right"' + (edit ? "" : " disabled") + ">"; };
     box.innerHTML = '<h3 style="margin:0 0 6px">' + esc(stName(sid)) + " — " + MON[+mo.slice(5) - 1] + " " + mo.slice(0, 4) + "</h3>" +
