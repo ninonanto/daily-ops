@@ -61,6 +61,7 @@ nav.tabs button { background: var(--surface); border: 1px solid var(--line); bor
 nav.tabs button:hover { box-shadow: 0 4px 10px rgba(11,110,117,.18); transform: translateY(-1px); }
 nav.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: 0 4px 12px rgba(11,110,117,.35); }
 nav.tabs .count, [data-sub] .count { background: var(--crit); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 12px; }
+table.loss-pick tr.sel td { background: color-mix(in srgb, var(--accent) 12%, transparent); } table.loss-pick tr.click { cursor: pointer; }
 nav.tabs .count.soon, [data-sub] .count.soon { background: #d97706; margin-left: 2px; }
 details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; } details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary::before { content: "▸"; font-size: 13px; color: var(--muted, #888); transition: transform .15s; } details.fold[open] > summary::before { transform: rotate(90deg); }
@@ -3975,6 +3976,71 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (!KS.mcache[m]) KS.mcache[m] = kpiCompute("month", m);
     return KS.mcache[m];
   }
+  /* Energy loss — last 6 months for the stations ticked in "Power loss by station" (same calculation as KPI C4, month by month) */
+  function lossMonths(K) {
+    var last = (K && K.last) || "", end = K.P.to < last || !last ? K.P.to : last;
+    var em = end.slice(0, 7); if (end !== monthEnd(em + "-01")) em = monthAdd(em + "-01", -1).slice(0, 7);   // last complete month
+    var out = []; for (var i = 5; i >= 0; i--) out.push(monthAdd(em + "-01", -i).slice(0, 7)); return out;
+  }
+  function lossHistory(K, ids) {
+    var months = lossMonths(K);
+    return ids.map(function (id) {
+      var rows = months.map(function (m) {
+        var x = kpiMonthCache(m).rows.filter(function (r) { return r.id === id; })[0], del = x ? x.kwh + x.nsKwh : 0;
+        if (!x) return { m: m, billed: "", del: "", lost: "", pct: "", usd: "", note: "No data" };
+        if (!kNum(x.v.C4)) { var p = x.v.C4; return { m: m, billed: x.billKwh, del: del, lost: x.billKwh - del, pct: p, usd: p > 0 ? x.elecUsd * p : 0, rag: (x.rag || {}).C4 || "", note: x.billMonths > 1 ? "" : "" }; }
+        var bl = (S.data.bills || []).filter(function (b) { return active(b) && b.station === id && b.month === m; });
+        return { m: m, billed: bl.length ? x.billKwh : "", del: del, lost: "", pct: "", usd: "", note: x.exempt ? "Exempt (franchised)" : !bl.length ? (del > 0 ? "No electricity bill" : "No sales, no bill") : del > 0 ? "Not scored (bill incomplete)" : "No sales recorded" };
+      });
+      var sc = rows.filter(function (r) { return r.pct !== ""; }), b = sum(sc, function (r) { return r.billed; }), d = sum(sc, function (r) { return r.del; });
+      return { id: id, name: (S.cfg.stById[id] || {}).short || id, rows: rows, tot: { billed: b, del: d, lost: b - d, pct: b ? 1 - d / b : "", usd: sum(sc, function (r) { return r.usd || 0; }), n: sc.length } };
+    });
+  }
+  function drawLossHist(K) {
+    var box = $("kcLossHist"); if (!box) return;
+    var ids = (KS.lossSel || []).slice();
+    if (!ids.length) { box.innerHTML = '<p class="small muted" style="margin:8px 0 0">Click one or more stations to see their energy loss for the last 6 months.</p>'; return; }
+    var months = lossMonths(K), H = lossHistory(K, ids), ml = function (m) { return MON[+m.slice(5) - 1] + " " + m.slice(2, 4); };
+    var cell = function (r) { return r.pct === "" ? '<td class="muted small" colspan="2">' + esc(r.note) + "</td>" : '<td class="rag ' + (r.rag || "") + '">' + pct(r.pct) + '</td><td class="num">' + (r.usd ? n0(r.usd) : "—") + "</td>"; };
+    var h = '<div class="section-title" style="margin:14px 0 6px"><h3 style="margin:0">Last 6 months — ' + esc(ml(months[0]) + " to " + ml(months[5])) + '</h3><div class="inrow"><button class="btn ghost small" type="button" id="lossClr">Clear selection</button><button class="btn ghost small" type="button" id="lossX"><i class="ti ti-file-spreadsheet"></i> Export (.xlsx)</button></div></div>' +
+      (window.Chart ? '<div style="height:220px;margin-bottom:10px"><canvas id="kcLossTrend"></canvas></div>' : "") +
+      '<table class="nosort"><thead><tr><th>Station</th><th>Month</th><th class="num">Billed kWh</th><th class="num">Delivered kWh</th><th class="num">Lost kWh</th><th>Loss %</th><th class="num">Loss (USD)</th></tr></thead><tbody>';
+    H.forEach(function (st) {
+      st.rows.forEach(function (r, i) {
+        h += "<tr>" + (i === 0 ? '<td rowspan="' + (st.rows.length + 1) + '" style="vertical-align:top"><b>' + esc(st.id + " · " + st.name) + "</b></td>" : "") + "<td>" + esc(ml(r.m)) + '</td><td class="num">' + (r.billed === "" ? "—" : n0(r.billed)) + '</td><td class="num">' + (r.del === "" ? "—" : n0(r.del)) + '</td><td class="num">' + (r.lost === "" ? "—" : n0(r.lost)) + "</td>" + cell(r) + "</tr>";
+      });
+      h += '<tr class="total"><td>6 months' + (st.tot.n < 6 ? " (" + st.tot.n + " scored)" : "") + '</td><td class="num">' + n0(st.tot.billed) + '</td><td class="num">' + n0(st.tot.del) + '</td><td class="num">' + n0(st.tot.lost) + "</td><td>" + pct(st.tot.pct) + '</td><td class="num">' + n0(st.tot.usd) + "</td></tr>";
+    });
+    h += "</tbody></table><p class=\"small muted\" style=\"margin:6px 0 0\">Loss % = 1 − delivered kWh ÷ billed kWh, per billing month (same as KPI C4). Loss (USD) = the bill × loss %. Months without a bill are left out of the 6-month total. A large swing between two months is often the bill period not matching the calendar month; on the chart, values below −50% or above 100% are drawn at the edge as triangles.</p>";
+    box.innerHTML = h;
+    $("lossClr").onclick = function () { KS.lossSel = []; $("kcLoss").querySelectorAll("[data-lossst]").forEach(function (tr) { tr.classList.remove("sel"); tr.querySelector("input").checked = false; }); drawLossHist(K); };
+    $("lossX").onclick = function () { exportLoss(K); };
+    if (window.Chart && $("kcLossTrend")) {
+      var PAL = ["#0f766e", "#b42318", "#c08a1e", "#6b5ca5", "#3b82a0", "#7a9e3f", "#b5568f", "#4f6d7a", "#d97706", "#94a3b8"];
+      S.kcharts = S.kcharts || {}; if (S.kcharts.lossTrend) S.kcharts.lossTrend.destroy();
+      S.kcharts.lossTrend = new Chart($("kcLossTrend"), { type: "line", data: { labels: months.map(ml), datasets: H.map(function (st, i) { return { label: st.id + " " + st.name, real: st.rows.map(function (r) { return r.pct === "" ? null : Math.round(r.pct * 1000) / 10; }), data: st.rows.map(function (r) { return r.pct === "" ? null : Math.max(-50, Math.min(100, Math.round(r.pct * 1000) / 10)); }), pointStyle: st.rows.map(function (r) { return r.pct !== "" && (r.pct < -0.5 || r.pct > 1) ? "triangle" : "circle"; }), borderColor: PAL[i % PAL.length], backgroundColor: PAL[i % PAL.length], spanGaps: false, tension: 0.2, pointRadius: 3 }; }) },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: function (c) { var v = c.dataset.real[c.dataIndex]; return c.dataset.label + ": " + v + "%" + (v !== c.parsed.y ? " (off the chart scale)" : ""); } } } }, scales: { y: { title: { display: true, text: "Loss %" }, ticks: { callback: function (v) { return v + "%"; } } } } } });
+    }
+  }
+  function exportLoss(K) { withExcel(function (EJ) { return exportLossXl(EJ, K); }, function () { exportLossPlain(K); }); }
+  function exportLossXl(EJ, K) {
+    var months = lossMonths(K), H = lossHistory(K, KS.lossSel || []), X = XBook(EJ);
+    var info = ["Stations: " + H.map(function (st) { return st.id + " " + st.name; }).join(", "), "Months: " + months[0] + " to " + months[5] + " · Exported " + nowStr() + " by " + S.user, "Loss % = 1 − delivered kWh ÷ billed kWh per billing month (KPI C4). Loss (USD) = bill amount × loss %. Months without a bill are left out of the totals."];
+    var sh = X.sheet("Energy loss", { title: "ENERGY LOSS — LAST 6 MONTHS", docKey: "Station KPI", info: info, freezeCols: 2,
+      cols: [{ h: "Station ID", w: 10 }, { h: "Station", w: 22, wrap: true }, { h: "Month", w: 10, center: true }, { h: "Billed kWh", w: 12, f: "int" }, { h: "Delivered kWh", w: 12, f: "int" }, { h: "Lost kWh", w: 11, f: "int" }, { h: "Loss %", w: 9, f: "pct" }, { h: "Loss USD", w: 11, f: "usd" }, { h: "Note", w: 24, wrap: true }] });
+    H.forEach(function (st) {
+      st.rows.forEach(function (r) { var rd = function (v) { return v === "" ? "" : Math.round(v); }; var rr = sh.add([st.id, st.name, r.m, rd(r.billed), rd(r.del), rd(r.lost), r.pct, r.usd === "" ? "" : Math.round(r.usd * 100) / 100, r.note]); if (r.rag) sh.rag(rr, 7, r.rag); });
+      sh.add([st.id, st.name, "6 months", Math.round(st.tot.billed), Math.round(st.tot.del), Math.round(st.tot.lost), st.tot.pct, Math.round(st.tot.usd * 100) / 100, st.tot.n + " of 6 months scored"], { bold: true, fill: sh.SOFT });
+    });
+    if (H.length > 1) { var b = sum(H, function (s) { return s.tot.billed; }), d = sum(H, function (s) { return s.tot.del; }); sh.add(["All", "Selected stations", "6 months", Math.round(b), Math.round(d), Math.round(b - d), b ? 1 - d / b : "", Math.round(sum(H, function (s) { return s.tot.usd; }) * 100) / 100, ""], { bold: true, fill: sh.SOFT }); }
+    sh.done();
+    return X.save("Energy_Loss_" + months[0] + "_to_" + months[5] + ".xlsx");
+  }
+  function exportLossPlain(K) {
+    var months = lossMonths(K), H = lossHistory(K, KS.lossSel || []), rows = [["Station ID", "Station", "Month", "Billed kWh", "Delivered kWh", "Lost kWh", "Loss %", "Loss USD", "Note"]];
+    H.forEach(function (st) { st.rows.forEach(function (r) { rows.push([st.id, st.name, r.m, r.billed, r.del, r.lost, r.pct, r.usd, r.note]); }); rows.push([st.id, st.name, "6 months", st.tot.billed, st.tot.del, st.tot.lost, st.tot.pct, st.tot.usd, st.tot.n + " of 6 months scored"]); });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Energy loss"); xlSave(wb, "Energy_Loss_" + months[0] + "_to_" + months[5] + ".xlsx");
+  }
   function drawKpiCharts(K) {
     var css = getComputedStyle(document.body), C = function (v) { return css.getPropertyValue(v).trim(); };
     var G = C("--ok"), A = C("--warn"), R = C("--crit"), ACC = C("--accent"), MUT = C("--muted"), BAND = { G: G, A: A, R: R, N: MUT };
@@ -4109,7 +4175,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       '<div data-kpart="perf"><div class="group-label kp-head" style="margin-top:14px"><i class="ti ti-gauge"></i>Performance</div><div class="kpis" id="kpiTiles"></div></div>' +
       '<div data-kpart="fin"><div class="group-label kp-head" style="margin-top:14px"><i class="ti ti-coin"></i>Finance</div><div class="kpis" id="kpiMoney"></div></div>' +
       '<div class="kc-grid" style="margin-top:14px"><div class="panel" data-kpart="exp"><h3>Station expenses — incl. power loss (USD)</h3><div class="chart-box" style="height:300px"><canvas id="kcExp"></canvas></div><p class="small muted" id="kcExpNote" style="margin:6px 0 0"></p></div>' +
-      '<div class="panel" data-kpart="loss"><h3>Power loss by station</h3><div class="tbl-wrap" id="kcLoss"></div></div></div>' + kpiChartsHtml() +
+      '<div class="panel" data-kpart="loss"><h3>Power loss by station</h3><div class="tbl-wrap" id="kcLoss"></div><div id="kcLossHist" class="noprint"></div></div></div>' + kpiChartsHtml() +
       '<div class="panel" style="margin-top:16px" data-kpart="table"><div class="section-title"><h3 style="margin:0">Scorecard by station</h3><span class="small muted">Select a station for the detail</span></div><div class="tbl-wrap" id="kpiTable"></div></div>' +
       '<div class="panel accent" style="margin-top:16px" id="kpiDetail" data-kpart="detail" hidden></div>' +
       '<details class="panel" style="margin-top:16px" data-kpart="defs"><summary>KPI definitions, targets and weights</summary><div class="tbl-wrap" id="kpiDefsT" style="margin-top:8px"></div></details>';
@@ -4171,10 +4237,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (window.Chart && $("kcExp")) S.kcharts.kcExp = calloutDonut("kcExp", S.kcharts.kcExp, keys, keys.map(function (k) { return parts[k]; }), keys.map(function (k, i) { return PAL2[i % PAL2.length]; }), "USD");
     $("kcExpNote").textContent = keys.length ? "Power loss = the electricity bill × energy-loss % for stations with a full set of bills; it is a part of the electricity cost, shown separately so it can be watched." : "No expenses recorded for this period.";
     var lr = K.rows.filter(function (x) { return !kNum(x.v.C4); }).sort(function (a, b) { return b.lossUsd - a.lossUsd || b.v.C4 - a.v.C4; });
-    $("kcLoss").innerHTML = lr.length ? '<table><thead><tr><th>Station</th><th class="num">Billed kWh</th><th class="num">Delivered kWh</th><th class="num">Lost kWh</th><th>Loss %</th><th class="num">Loss (USD)</th></tr></thead><tbody>' +
-      lr.map(function (x) { return "<tr><td>" + esc(x.id + " · " + x.name) + '</td><td class="num">' + n0(x.billKwh) + '</td><td class="num">' + n0(x.kwh + x.nsKwh) + '</td><td class="num">' + n0(x.lossKwh) + '</td><td class="rag ' + (x.rag.C4 || "") + '">' + pct(x.v.C4) + '</td><td class="num">' + (x.lossUsd ? n0(x.lossUsd) : "—") + "</td></tr>"; }).join("") +
-      '<tr class="total"><td><b>Total</b></td><td class="num"><b>' + n0(billK) + '</b></td><td class="num"><b>' + n0(billK - lossK) + '</b></td><td class="num"><b>' + n0(lossK) + "</b></td><td><b>" + pct(eLoss) + '</b></td><td class="num"><b>' + n0(lossUsd) + "</b></td></tr></tbody></table>"
+    KS.lossSel = (KS.lossSel || []).filter(function (id) { return S.cfg.stById[id]; });
+    $("kcLoss").innerHTML = lr.length ? '<table class="loss-pick"><thead><tr><th class="noprint" style="width:28px"></th><th>Station</th><th class="num">Billed kWh</th><th class="num">Delivered kWh</th><th class="num">Lost kWh</th><th>Loss %</th><th class="num">Loss (USD)</th></tr></thead><tbody>' +
+      lr.map(function (x) { var on = KS.lossSel.indexOf(x.id) >= 0; return '<tr class="click' + (on ? " sel" : "") + '" data-lossst="' + esc(x.id) + '" title="Click to see the last 6 months"><td class="noprint"><input type="checkbox" tabindex="-1"' + (on ? " checked" : "") + "></td><td>" + esc(x.id + " · " + x.name) + '</td><td class="num">' + n0(x.billKwh) + '</td><td class="num">' + n0(x.kwh + x.nsKwh) + '</td><td class="num">' + n0(x.lossKwh) + '</td><td class="rag ' + (x.rag.C4 || "") + '">' + pct(x.v.C4) + '</td><td class="num">' + (x.lossUsd ? n0(x.lossUsd) : "—") + "</td></tr>"; }).join("") +
+      '<tr class="total"><td class="noprint"></td><td><b>Total</b></td><td class="num"><b>' + n0(billK) + '</b></td><td class="num"><b>' + n0(billK - lossK) + '</b></td><td class="num"><b>' + n0(lossK) + "</b></td><td><b>" + pct(eLoss) + '</b></td><td class="num"><b>' + n0(lossUsd) + "</b></td></tr></tbody></table>"
       : '<p class="muted">Energy loss needs a full set of electricity bills for the period' + (K.complete ? "" : " and a complete period") + ". Franchised (PNP) stations are exempt.</p>";
+    $("kcLoss").querySelectorAll("[data-lossst]").forEach(function (tr) { tr.onclick = function () { var id = tr.getAttribute("data-lossst"), i = KS.lossSel.indexOf(id); if (i >= 0) KS.lossSel.splice(i, 1); else KS.lossSel.push(id); tr.classList.toggle("sel", i < 0); tr.querySelector("input").checked = i < 0; drawLossHist(K); }; });
+    drawLossHist(K);
     var D = K.defs, areas = Object.keys(S.cfg.kpiArea);
     var h = '<table><thead><tr><th rowspan="2">Station</th><th rowspan="2">Type</th><th rowspan="2" class="num">Active days</th>';
     areas.forEach(function (a) { var n = D.filter(function (d) { return d.area === a; }).length; if (n) h += '<th colspan="' + n + '" style="text-align:center">' + esc(a) + "</th>"; });
