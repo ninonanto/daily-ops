@@ -61,6 +61,10 @@ nav.tabs button { background: var(--surface); border: 1px solid var(--line); bor
 nav.tabs button:hover { box-shadow: 0 4px 10px rgba(11,110,117,.18); transform: translateY(-1px); }
 nav.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); box-shadow: 0 4px 12px rgba(11,110,117,.35); }
 nav.tabs .count, [data-sub] .count { background: var(--crit); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 12px; }
+nav.tabs .count.soon, [data-sub] .count.soon { background: #d97706; margin-left: 2px; }
+details.fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; } details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: "▸"; font-size: 13px; color: var(--muted, #888); transition: transform .15s; } details.fold[open] > summary::before { transform: rotate(90deg); }
+details.fold > summary.section-title { justify-content: flex-start; } details.fold > summary h3, details.fold > summary h2 { margin: 0; } .fold-sum { color: var(--muted, #888); font-size: 13px; margin-left: auto; }
 nav.sub { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
 nav.tabs.grp button { font-size: 15px; padding: 7px 15px; }
 nav.tabs.sub2 { margin-top: 8px; padding: 8px 0 0; border-top: 1px dashed var(--line); }
@@ -361,8 +365,8 @@ body.printing #printArea { display: block; padding: 0 8mm; }
     <button type="button" data-v="dailysale" data-need="acct" hidden><i class="ti ti-report-money"></i>Daily sales report</button>
     <button type="button" data-v="audit" data-need="audit" hidden><i class="ti ti-clipboard-check"></i>Station audits</button>
     <button type="button" data-v="caps" data-need="caps" hidden><i class="ti ti-checklist"></i>CAP list <span class="count" id="cntCaps" hidden></span></button>
-    <button type="button" data-v="inputs" data-need="inputs" hidden><i class="ti ti-file-invoice"></i>Expenses <span class="count" id="cntInputs" hidden></span></button>
-    <button type="button" data-v="acct" data-need="acct" hidden><i class="ti ti-calculator"></i>Income <span class="count" id="cntAcct" hidden></span></button>
+    <button type="button" data-v="inputs" data-need="inputs" hidden><i class="ti ti-file-invoice"></i>Expenses <span class="count" id="cntInputs" hidden></span><span class="count soon" id="cntInputsS" hidden></span></button>
+    <button type="button" data-v="acct" data-need="acct" hidden><i class="ti ti-calculator"></i>Income <span class="count" id="cntAcct" hidden></span><span class="count soon" id="cntAcctS" hidden></span></button>
     <button type="button" data-v="tech" data-need="techtab" hidden><i class="ti ti-tool"></i>Tech Team <span class="count" id="cntTech" hidden></span></button>
     <button type="button" data-v="audlog" data-need="admin" hidden><i class="ti ti-history"></i>Audit log</button>
     <button type="button" data-v="admin" data-need="admin" hidden><i class="ti ti-settings"></i>Users &amp; settings</button>
@@ -485,8 +489,8 @@ body.printing #printArea { display: block; padding: 0 8mm; }
   <section id="v-inputs" hidden>
     <nav class="sub" id="inSub">
       <button type="button" data-sub="expov" aria-selected="true"><i class="ti ti-chart-pie"></i> Expense overview</button>
-      <button type="button" data-sub="bills"><i class="ti ti-bolt"></i> Electricity bills <span class="count" id="cntBills" hidden></span></button>
-      <button type="button" data-sub="expenses"><i class="ti ti-wallet"></i> Operating expenses <span class="count" id="cntExp" hidden></span></button>
+      <button type="button" data-sub="bills"><i class="ti ti-bolt"></i> Electricity bills <span class="count" id="cntBills" hidden></span><span class="count soon" id="cntBillsS" hidden></span></button>
+      <button type="button" data-sub="expenses"><i class="ti ti-wallet"></i> Operating expenses <span class="count" id="cntExp" hidden></span><span class="count soon" id="cntExpS" hidden></span></button>
       <button type="button" data-sub="benefits" data-need-staff hidden><i class="ti ti-gift"></i> Staff extra benefits</button>
     </nav>
     <section id="v-expov"></section><section id="v-bills" hidden></section><section id="v-expenses" hidden></section><section id="v-benefits" hidden></section>
@@ -501,7 +505,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
       <button type="button" data-sub="prices"><i class="ti ti-tag"></i> Special prices</button>
       <button type="button" data-sub="recurring"><i class="ti ti-repeat"></i> Recurring charges</button>
       <button type="button" data-sub="otherinc"><i class="ti ti-coin"></i> Other income</button>
-      <button type="button" data-sub="invoices"><i class="ti ti-list-numbers"></i> Invoice log <span class="count" id="cntInv" hidden></span></button>
+      <button type="button" data-sub="invoices"><i class="ti ti-list-numbers"></i> Invoice log <span class="count" id="cntInv" hidden></span><span class="count soon" id="cntInvS" hidden></span></button>
     </nav>
     <div class="inrow small" id="acRate" style="margin:4px 0 10px"></div>
     <section id="v-acinv"></section><section id="v-acroy" hidden></section><section id="v-acpay" hidden></section><section id="v-prices" hidden></section><section id="v-acdaily" hidden></section><section id="v-customers" hidden></section><section id="v-recurring" hidden></section><section id="v-otherinc" hidden></section><section id="v-invoices" hidden></section>
@@ -554,6 +558,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
         <label class="f" data-pay="Unpaid"><span>Due date</span><input type="date" id="payDue"></label>
         <label class="f" data-pay="Paid"><span>Paid date</span><input type="date" id="payDate"></label>
         <label class="f w2" data-pay="Paid"><span>Payment reference</span><input id="payRef" maxlength="200" placeholder="Receipt no., bank ref, cheque no."></label>
+        <label class="f w2" data-pay="Paid" id="payProofW"><span>Payment proof (PDF or photo, optional — max 10 MB)</span><input type="file" id="payProof" accept=".pdf,image/*"><span class="small muted" id="payProofNow"></span></label>
       </div>
       <p class="err-box" id="payErr"></p>
     </div>
@@ -1455,7 +1460,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var f = LF[kind];
     var simple = kind === "nonsys" || kind === "bills" || kind === "expenses" || kind === "targets" || kind === "staff" || kind === "staffchg" || kind === "staffot" || kind === "csat" || kind === "customers" || kind === "otherinc" || kind === "invoices";
     if (simple && f.status === "open") f.status = "all";
-    var statusOpts = PAY_AREA[kind] ? [["all", "All active"], ["unpaid", "Not yet paid"], ["overdue", "Overdue"], ["paid", "Paid"], ["void", "Voided"]] : simple ? [["all", "All active"], ["void", "Voided"]] :
+    var statusOpts = PAY_AREA[kind] ? [["all", "All active"], ["unpaid", "Not yet paid"], ["soon", "Due within 7 days"], ["overdue", "Overdue"], ["paid", "Paid"], ["void", "Voided"]] : simple ? [["all", "All active"], ["void", "Voided"]] :
       [["open", "Open"], ["overdue", "Overdue / over alert"], ["closed", "Closed"], ["all", "All active"], ["void", "Voided"]];
     el.innerHTML = '<div class="section-title"><h2>' + esc(K.plural) + '</h2><div class="inrow noprint"><button class="btn ghost" type="button" data-csv="' + kind + '">Download CSV</button>' + (K.noNew || !canEdit(KIND_AREA[kind]) ? "" : '<button class="btn" type="button" data-new="' + kind + '">+ New ' + esc(K.label.replace(/^[A-Z][a-z]/, function (c) { return c.toLowerCase(); })) + "</button>") + "</div></div>" +
       '<p class="muted" style="margin-top:0">' + esc(K.intro) + "</p>" +
@@ -1464,7 +1469,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       (kind === "customers" ? "" : '<label class="f"><span>From</span><input type="date" data-lf="from"></label><label class="f"><span>To</span><input type="date" data-lf="to"></label>') +
       '<label class="f grow"><span>Search</span><input type="search" data-lf="q" placeholder="' + (kind === "customers" ? "Name, category, phone…" : "ID, charger, description, people…") + '"></label>' + (kind === "caps" ? '<button class="btn ghost" type="button" id="capX" style="align-self:end"><i class="ti ti-file-spreadsheet"></i> Audits + CAP (.xlsx)</button>' : "") + "</div>" +
       '<p class="small muted" data-count style="margin:8px 0"></p><div class="tbl-wrap" data-list></div>';
-    if (kind === "bills") el.innerHTML = el.innerHTML.replace('<div class="panel tools noprint">', '<div id="billChk"></div><div class="panel tools noprint">');
+    if (kind === "bills") el.innerHTML = el.innerHTML.replace('<div class="panel tools noprint">', '<div data-paysoon></div><div id="billChk"></div><details class="fold" id="foldBills"' + (foldOpen("foldBills") ? " open" : "") + '><summary class="section-title" style="margin:0 0 8px"><h3>Bill list</h3><span class="fold-sum" id="foldBillsSum"></span></summary><div class="panel tools noprint">')
+      .replace('<div class="tbl-wrap" data-list=""></div>', '<div class="tbl-wrap" data-list=""></div></details>');
+    else if (PAY_AREA[kind]) el.innerHTML = el.innerHTML.replace('<div class="panel tools noprint">', '<div data-paysoon></div><div class="panel tools noprint">');
     el.querySelectorAll("[data-lf]").forEach(function (inp) {
       inp.value = f[inp.getAttribute("data-lf")];
       inp.addEventListener(inp.tagName === "INPUT" && inp.type === "search" ? "input" : "change", function () { f[inp.getAttribute("data-lf")] = inp.value; renderList(kind); });
@@ -1557,7 +1564,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (f.status === "void") { if (active(r)) return false; }
       else if (!active(r)) return false;
       else if (f.status !== "all") {
-        if (PAY_AREA[kind]) { var pi = payInfo(kind, r); if ((f.status === "unpaid" && pi.paid) || (f.status === "overdue" && !pi.overdue) || (f.status === "paid" && !pi.paid)) return false; }
+        if (PAY_AREA[kind]) { var pi = payInfo(kind, r); if ((f.status === "unpaid" && pi.paid) || (f.status === "overdue" && !pi.overdue) || (f.status === "soon" && !pi.soon) || (f.status === "paid" && !pi.paid)) return false; }
         var info = kind === "faults" ? faultInfo(r, now) : kind === "complaints" ? complaintInfo(r, now) : kind === "incidents" ? incidentInfo(r, now) : kind === "caps" ? capInfo(r) : null;
         if (info) {
           if (f.status === "open" && !info.open) return false;
@@ -1616,9 +1623,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       return [esc(r.id), fDT(r.date), esc(stName(r.station)), esc(r.charger), esc(r.custType), esc(r.company || ""), esc(r.chgStatus), '<span class="num">' + n1(r.kwh) + "</span>", '<span class="num">' + n0(r.revenue) + "</span>", '<div class="desc">' + esc(r.notes) + "</div>"]; } };
   }
 
+  function foldOpen(id) { try { return localStorage.getItem("dor.fold." + id) !== "0"; } catch (e) { return true; } }
+  document.addEventListener("toggle", function (ev) { var d = ev.target; if (d && d.classList && d.classList.contains("fold") && d.id) { try { localStorage.setItem("dor.fold." + d.id, d.open ? "1" : "0"); } catch (e) {} } }, true);
   function renderList(kind) {
     var el = $("v-" + kind); if (!el.querySelector("[data-list]")) return;
     if (kind === "bills") drawBillChk();
+    if (PAY_AREA[kind]) drawPaySoon(kind);
+    if (kind === "bills" && $("foldBillsSum")) $("foldBillsSum").textContent = (S.data.bills || []).filter(active).length + " bills";
     var now = Date.now(), rows = filteredRecords(kind), cols = listColumns(kind, now);
     el.querySelector("[data-count]").textContent = rows.length + " record" + (rows.length === 1 ? "" : "s") + (rows.length > 500 ? " — showing the newest 500; narrow the filter or download CSV for all" : "");
     el.querySelector("[data-list]").innerHTML = "<table><thead><tr>" + cols.head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" +
@@ -1666,12 +1677,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (x.s === "before") return '<td class="bc ex" title="Before Bill check from — ' + t + '">·</td>';
       return '<td class="bc no" title="No sales">—</td>';
     };
-    box.innerHTML = '<div class="panel" style="margin-bottom:12px"><div class="section-title" style="margin:0 0 6px"><h3 style="margin:0">Bill checklist — last 6 months</h3>' +
-      '<span class="small ' + (gaps.length ? "" : "muted") + '">' + (gaps.length ? '<b style="color:var(--crit)">' + gaps.length + " missing</b>" : "Nothing missing") + "</span></div>" +
+    box.innerHTML = '<details class="fold panel" id="foldChk" style="margin-bottom:12px"' + (foldOpen("foldChk") ? " open" : "") + '><summary class="section-title" style="margin:0 0 6px"><h3>Bill checklist — last 6 months</h3>' +
+      '<span class="small ' + (gaps.length ? "" : "muted") + '" style="margin-left:auto">' + (gaps.length ? '<b style="color:var(--crit)">' + gaps.length + " missing</b>" : "Nothing missing") + "</span></summary>" +
       '<p class="small muted" style="margin:0 0 8px">A station with sales in a month needs a bill for that month. ✓ bill entered (small number = more than one) · <span style="color:var(--crit)">✗</span> sales but no bill, ' + C.grace + ' days into the next month · … still waiting for the bill · ex exempt · — no sales. Hover a cell for details.</p>' +
       '<div class="tbl-wrap"><table class="nosort bctbl"><thead><tr><th>Station</th>' + months.map(function (mo) { return '<th class="c">' + MON[+mo.slice(5) - 1] + " " + mo.slice(2, 4) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       ids.map(function (id) { return "<tr><td>" + esc(id + " · " + ((S.cfg.stById[id] || {}).short || "")) + "</td>" + months.map(function (mo) { return cell(id, mo); }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
-      (gaps.some(function (g) { return months.indexOf(g.mo) < 0; }) ? '<p class="small" style="margin:6px 0 0;color:var(--crit)">Also missing before ' + MON[+months[0].slice(5) - 1] + " " + months[0].slice(0, 4) + ": " + gaps.filter(function (g) { return months.indexOf(g.mo) < 0; }).map(function (g) { return esc(g.sid + " " + g.mo); }).join(", ") + ".</p>" : "") + "</div>";
+      (gaps.some(function (g) { return months.indexOf(g.mo) < 0; }) ? '<p class="small" style="margin:6px 0 0;color:var(--crit)">Also missing before ' + MON[+months[0].slice(5) - 1] + " " + months[0].slice(0, 4) + ": " + gaps.filter(function (g) { return months.indexOf(g.mo) < 0; }).map(function (g) { return esc(g.sid + " " + g.mo); }).join(", ") + ".</p>" : "") + "</details>";
     box.querySelectorAll("[data-billnew]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-billnew").split("|"); openRecord("bills"); var F = $("formRec").elements; if (F.station) F.station.value = p[0]; if (F.month) F.month.value = p[1]; if (F.station) F.station.dispatchEvent(new Event("change")); }; });
   }
   function updateCounts() {
@@ -1687,6 +1698,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var mb = S.data.bills && can("inputs") ? billGaps().length : 0;
     set("cntInputs", ob + oe + mb, "overdue bills and expenses" + (mb ? ", " + mb + " missing electricity bill(s)" : "")); set("cntBills", ob + mb, (ob ? ob + " overdue" : "") + (ob && mb ? ", " : "") + (mb ? mb + " missing (sales but no bill)" : "")); set("cntExp", oe, "overdue expenses");
     set("cntAcct", oi, "overdue invoices"); set("cntInv", oi, "overdue invoices");
+    // amber: unpaid and due within 7 days
+    var sb = S.data.bills && can("inputs") ? soonOf("bills").length : 0, se = S.data.expenses && can("inputs") ? soonOf("expenses").length : 0, si = S.data.invoices && can("acct") ? soonOf("invoices").length : 0;
+    set("cntBillsS", sb, "unpaid, due within 7 days"); set("cntExpS", se, "unpaid, due within 7 days"); set("cntInputsS", sb + se, "bills and expenses due within 7 days");
+    set("cntInvS", si, "customer invoices due within 7 days"); set("cntAcctS", si, "customer invoices due within 7 days");
     set("cntCaps", S.data.caps ? S.data.caps.filter(function (x) { return active(x) && capInfo(x).overdue; }).length : 0, "overdue corrective actions");
   }
 
@@ -2326,11 +2341,24 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var paid = r.payStatus === "Paid" || (legacy && !!d0 && d0 < payFrom());
     if (paid) return { paid: true, overdue: false, due: r.due || "", label: r.paidDate ? "Paid " + fDate(r.paidDate) : "Paid (before tracking)", chip: "ok" };
     var due = r.due || addDays(d0 || td, kind === "invoices" ? 0 : billDueDays()), late = due < td, days = late ? daysBetween(due, td) : 0, left = late ? 0 : daysBetween(td, due);
-    return { paid: false, overdue: late, due: due, days: days, label: late ? "Overdue " + days + " day" + (days === 1 ? "" : "s") : left === 0 ? "Due today" : "Not yet paid · " + left + " d left", chip: late ? "bad" : left <= 7 ? "warn" : "idle" };
+    return { paid: false, overdue: late, soon: !late && left <= 7, left: left, due: due, days: days, label: late ? "Overdue " + days + " day" + (days === 1 ? "" : "s") : left === 0 ? "Due today" : left <= 7 ? "Due in " + left + " day" + (left === 1 ? "" : "s") : "Not yet paid · " + left + " d left", chip: late ? "bad" : left <= 7 ? "warn" : "idle" };
+  }
+  function soonOf(kind) { return (S.data[kind] || []).filter(function (r) { return active(r) && payInfo(kind, r).soon; }); }
+  // banner on the bills / expenses / invoice lists: unpaid items falling due in the next 7 days
+  function drawPaySoon(kind) {
+    var box = document.querySelector("#v-" + kind + " [data-paysoon]"); if (!box) return;
+    var L = soonOf(kind).sort(function (a, b) { return payInfo(kind, a).due < payInfo(kind, b).due ? -1 : 1; });
+    if (!L.length) { box.innerHTML = ""; return; }
+    var tot = L.reduce(function (t, r) { return t + (+(kind === "invoices" ? r.total : r.amount) || 0); }, 0), cur = kind === "invoices" ? "KHR " : "US$";
+    var who = function (r) { return kind === "invoices" ? r.company : kind === "bills" ? (r.supplier || "Bill") + " · " + ((S.cfg.stById[r.station] || {}).short || r.station) : (r.vendor || r.category) + " · " + ((S.cfg.stById[r.station] || {}).short || r.station); };
+    box.innerHTML = '<div class="notice warn" style="margin:0 0 10px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>' + L.length + " unpaid " + (kind === "invoices" ? "invoice" : kind === "bills" ? "bill" : "expense") + (L.length === 1 ? "" : "s") + " due within 7 days</b> · " + cur + n0(tot) +
+      '<div class="small" style="margin-top:3px">' + L.slice(0, 6).map(function (r) { var i = payInfo(kind, r); return esc(r.id + " " + who(r)) + " — " + (i.left === 0 ? "today" : "in " + i.left + " d") + " (" + fDate(i.due) + ")"; }).join(" · ") + (L.length > 6 ? " · …" : "") + "</div></div>" +
+      '<button class="btn ghost small" type="button" data-showsoon="' + kind + '">Show them</button></div>';
   }
   function payCell(kind, r) {
     var i = payInfo(kind, r), btn = active(r) && canEdit(PAY_AREA[kind]) ? ' <button class="btn ghost small noprint" type="button" data-pay="' + kind + '" data-payid="' + esc(r.id) + '">' + (i.paid ? "Change" : "Mark paid") + "</button>" : "";
-    return '<span class="chip ' + i.chip + '">' + esc(i.label) + "</span>" + (i.paid && r.payRef ? '<div class="small muted">' + esc(r.payRef) + "</div>" : "") + btn;
+    return '<span class="chip ' + i.chip + '">' + esc(i.label) + "</span>" + (i.paid && r.payRef ? '<div class="small muted">' + esc(r.payRef) + "</div>" : "") +
+      (i.paid && r.proofId ? '<div class="small"><a href="#" data-docopen="' + esc(r.id) + '" data-dockind="' + kind + '" data-docwhich="proof" title="' + esc(r.proofName) + '"><i class="ti ti-receipt"></i> Payment proof</a></div>' : "") + btn;
   }
   function overdueOf(kind) { return (S.data[kind] || []).filter(function (r) { return active(r) && payInfo(kind, r).overdue; }); }
   var PAYD = { kind: "", rec: null };
@@ -2340,6 +2368,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("payTitle").textContent = (kind === "bills" ? "Electricity bill " : kind === "expenses" ? "Expense " : "Invoice ") + r.id;
     $("payWhat").textContent = kind === "invoices" ? r.company + " · KHR " + n0(r.total) + " · issued " + fDate(r.date) : (kind === "bills" ? (r.supplier || "Bill") + " · " + stName(r.station) + " · " + r.month : (r.vendor || r.category) + " · " + stName(r.station) + " · " + r.month) + " · USD " + n0(r.amount);
     $("paySt").value = "Paid"; $("payDue").value = i.due || ""; $("payDate").value = r.paidDate || today(); $("payRef").value = r.payRef || ""; $("payErr").textContent = "";
+    $("payProof").value = ""; $("payProofW").style.display = kind === "invoices" ? "none" : "";
+    $("payProofNow").innerHTML = r.proofId ? 'Attached: <a href="#" data-docopen="' + esc(r.id) + '" data-dockind="' + kind + '" data-docwhich="proof">' + esc(r.proofName) + "</a> — choose a file to replace it" : "Filed with the bill / invoice in Documentation › 02. Bills and Invoices › station › month";
     payShow(); $("dlgPay").showModal();
   }
   function payShow() { var v = $("paySt").value; document.querySelectorAll("#formPay [data-pay]").forEach(function (x) { x.hidden = x.getAttribute("data-pay") !== v; }); }
@@ -3459,9 +3489,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     return d < 0 ? '<span class="chip bad">Expired ' + fDate(r.expiry) + "</span>" : d <= 60 ? '<span class="chip warn">Expires ' + fDate(r.expiry) + " (" + d + " d)</span>" : '<span class="chip ok">Valid to ' + fDate(r.expiry) + "</span>";
   }
   function fileLink(kind, r) { return r.fileId ? '<a href="#" data-docopen="' + esc(r.id) + '" data-dockind="' + kind + '" title="' + esc(r.fileName) + '"><i class="ti ti-paperclip"></i> Open</a>' : '<span class="muted">—</span>'; }
-  function openDocFile(id, kind) {
+  function openDocFile(id, kind, which) {
     var w = window.open("", "_blank"); if (w) w.document.write("<p style=\"font-family:Arial;padding:20px\">Opening document…</p>");
-    api({ action: "docFile", id: id, kind: kind || "stdocs" }).then(function (j) {
+    api({ action: "docFile", id: id, kind: kind || "stdocs", which: which || "" }).then(function (j) {
       var bin = atob(j.data), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([u8], { type: j.mime }));
       if (/^(application\/pdf|image\/)/.test(j.mime) && w) w.location.href = url;
@@ -3469,7 +3499,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     }).catch(function (e) { if (w) w.close(); notice(errText(e), "bad"); });
   }
-  document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("[data-docopen]"); if (!a) return; ev.preventDefault(); ev.stopPropagation(); openDocFile(a.getAttribute("data-docopen"), a.getAttribute("data-dockind")); });
+  document.addEventListener("click", function (ev) { var b = ev.target.closest && ev.target.closest("[data-showsoon]"); if (!b) return; var k = b.getAttribute("data-showsoon"); LF[k].status = "soon"; var sel = document.querySelector("#v-" + k + ' [data-lf="status"]'); if (sel) sel.value = "soon"; var fd = $("foldBills"); if (k === "bills" && fd) fd.open = true; renderList(k); });
+  document.addEventListener("click", function (ev) { var a = ev.target.closest && ev.target.closest("[data-docopen]"); if (!a) return; ev.preventDefault(); ev.stopPropagation(); openDocFile(a.getAttribute("data-docopen"), a.getAttribute("data-dockind"), a.getAttribute("data-docwhich")); });
   function drawStCtl() {
     var body = $("scBody"), s = S.cfg.stById[SC.id]; if (!s) { body.innerHTML = '<p class="muted">No stations.</p>'; return; }
     var dl = function (rows) { return '<dl class="sc-dl">' + rows.filter(Boolean).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + r[1] + "</dd>"; }).join("") + "</dl>"; };
@@ -5621,8 +5652,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     bar.innerHTML = GROUPS.map(function (g) {
       var kids = g.v.map(function (v) { return tabs.querySelector('[data-v="' + v + '"]'); }).filter(function (b) { return b && !b.hidden; });
       if (!kids.length) return "";
-      var n = kids.reduce(function (t, b) { var c = b.querySelector(".count"); return t + (c && !c.hidden ? +c.textContent || 0 : 0); }, 0);
-      return '<button type="button" data-g="' + g.id + '" aria-selected="' + (g === cur) + '"><i class="ti ' + g.i + '"></i>' + g.l + (n ? ' <span class="count">' + n + "</span>" : "") + "</button>";
+      var n = kids.reduce(function (t, b) { var c = b.querySelector(".count:not(.soon)"); return t + (c && !c.hidden ? +c.textContent || 0 : 0); }, 0);
+      var a = kids.reduce(function (t, b) { var c = b.querySelector(".count.soon"); return t + (c && !c.hidden ? +c.textContent || 0 : 0); }, 0);
+      return '<button type="button" data-g="' + g.id + '" aria-selected="' + (g === cur) + '"><i class="ti ' + g.i + '"></i>' + g.l + (n ? ' <span class="count">' + n + "</span>" : "") + (a ? '<span class="count soon" title="due within 7 days">' + a + "</span>" : "") + "</button>";
     }).join("");
     var visible = 0;
     tabs.querySelectorAll("button[data-v]").forEach(function (b) { var on = cur.v.indexOf(b.getAttribute("data-v")) >= 0; b.classList.toggle("offgrp", !on); if (on && !b.hidden) visible++; });
@@ -5813,8 +5845,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (st === "Paid" && !$("payDate").value) { $("payErr").textContent = "Enter the paid date."; return; }
     if (st === "Paid" && $("payDate").value > today()) { $("payErr").textContent = "The paid date is in the future."; return; }
     if (st !== "Paid" && !$("payDue").value) { $("payErr").textContent = "Enter the due date."; return; }
-    $("payErr").textContent = "Saving…";
-    api({ action: "setPayment", kind: PAYD.kind, id: r.id, updated: r.updated, status: st, paidDate: $("payDate").value, ref: $("payRef").value.trim(), due: $("payDue").value })
+    var pf = st === "Paid" && PAYD.kind !== "invoices" ? $("payProof").files[0] : null;
+    if (pf && pf.size > 10 * 1024 * 1024) { $("payErr").textContent = "The proof file is over 10 MB."; return; }
+    if (st !== "Paid" && r.proofId && !confirm("Marking this as not yet paid removes the payment proof (" + r.proofName + "). It goes to the Drive bin and can be restored for 30 days. Continue?")) return;
+    $("payErr").textContent = pf ? "Uploading the proof…" : "Saving…";
+    (pf ? new Promise(function (res, rej) { var rd = new FileReader(); rd.onload = function () { res({ name: pf.name, mime: pf.type || "application/octet-stream", data: String(rd.result).split(",")[1] }); }; rd.onerror = rej; rd.readAsDataURL(pf); }) : Promise.resolve(null))
+      .then(function (proof) { return api({ action: "setPayment", kind: PAYD.kind, id: r.id, updated: r.updated, status: st, paidDate: $("payDate").value, ref: $("payRef").value.trim(), due: $("payDue").value, proof: proof }); })
       .then(function (j) { upsertLocal(PAYD.kind, j.record); $("dlgPay").close(); updateCounts(); if (S.view === "inputs" || S.view === "acct") renderList(S.sub); notice(j.record.id + (st === "Paid" ? " marked paid." : " marked not yet paid."), "ok"); setTimeout(function () { notice(""); }, 4000); })
       .catch(function (e) { $("payErr").textContent = errText(e); });
   });
