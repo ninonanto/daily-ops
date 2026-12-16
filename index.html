@@ -1740,6 +1740,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       else if (f.t === "file") { cls = "f w3" + (rec || !f.req ? "" : " req");
         input = (rec && rec.fileName ? '<span class="small">Current file: <a href="#" data-docopen="' + esc(rec.id) + '" data-dockind="' + esc(kind) + '"><i class="ti ti-file"></i> ' + esc(rec.fileName) + "</a> (" + n0(+rec.fileKb || 0) + " KB) — choose a new file only to replace it</span>" : "") +
           '<input type="file" name="' + f.k + '" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx">'; }
+      else if (f.t === "proof") { cls = "f w3";
+        input = (rec && rec.proofId ? '<span class="small">Current proof: <a href="#" data-docopen="' + esc(rec.id) + '" data-dockind="' + esc(kind) + '" data-docwhich="proof"><i class="ti ti-receipt"></i> ' + esc(rec.proofName) + "</a> — choose a new file only to replace it</span>" : "") +
+          '<input type="file" name="' + f.k + '" accept=".pdf,image/*"><span class="hint">Filed with the invoice / bill in Documentation › 02. Bills and Invoices › station › month</span>'; }
       else input = '<input name="' + f.k + '" value="' + esc(v) + '" maxlength="200">';
       html += '<label class="' + cls + '" data-fk="' + f.k + '"><span>' + esc(f.l) + "</span>" + input + (f.hint ? '<span class="hint">' + esc(f.hint) + "</span>" : "") + "</label>";
     });
@@ -1832,6 +1835,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (f.when) { var lw = form.querySelector('[data-fk="' + f.k + '"]'); if (lw && lw.hidden) { rec[f.k] = ""; return; } }
       if (f.t === "multi") { var box = form.querySelector('[data-multi="' + f.k + '"]'), mv = [].slice.call(box.querySelectorAll("input[value]:checked")).map(function (x) { return x.value; }).join("; ");
         if (f.req && !mv) missing.push(f.l); rec[f.k] = mv; return; }
+      if (f.t === "proof") return;
       if (f.t === "file") { var fe = form.elements[f.k]; if (f.req && !ED.rec && !(fe && fe.files && fe.files.length)) missing.push(f.l); return; }
       var e = form.elements[f.k]; var v = e ? String(e.value || "").trim() : "";
       if (f.t === "dt" && v) v = v.replace("T", " ").slice(0, 16);
@@ -1882,7 +1886,15 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       fileP = new Promise(function (res, rej) { var rd = new FileReader(); rd.onload = function () { res({ name: fl.name, mime: fl.type || "application/octet-stream", data: String(rd.result).split(",")[1] }); }; rd.onerror = function () { rej({ code: "client", detail: "The file couldn't be read." }); }; rd.readAsDataURL(fl); });
       $("recErr").textContent = "Uploading " + fl.name + "…";
     }
-    fileP.then(function (file) { var body = { action: "save", kind: ED.kind, record: r }; if (file) body.file = file; return api(body); }).then(function (j) {
+    var prEl = $("formRec").elements.proof || null, prL = prEl ? prEl.closest("[data-fk]") : null, proofP = Promise.resolve(null);
+    if (prEl && !(prL && prL.hidden) && prEl.files && prEl.files[0]) {
+      var pf = prEl.files[0];
+      if (pf.size > 10 * 1024 * 1024) { $("recSave").disabled = false; $("recErr").textContent = "The payment proof is " + (pf.size / 1048576).toFixed(1) + " MB. The limit is 10 MB."; setSync("ok", ""); return; }
+      proofP = new Promise(function (res, rej) { var rd = new FileReader(); rd.onload = function () { res({ name: pf.name, mime: pf.type || "application/octet-stream", data: String(rd.result).split(",")[1] }); }; rd.onerror = function () { rej({ code: "client", detail: "The payment proof couldn't be read." }); }; rd.readAsDataURL(pf); });
+      $("recErr").textContent = "Uploading " + pf.name + "…";
+    }
+    if (ED.rec && ED.rec.proofId && r.payStatus && r.payStatus !== "Paid" && !confirm("Setting this to not yet paid removes the payment proof (" + ED.rec.proofName + "). It goes to the Drive bin and can be restored for 30 days. Continue?")) { $("recSave").disabled = false; setSync("ok", ""); $("recErr").textContent = ""; return; }
+    Promise.all([fileP, proofP]).then(function (fs) { var file = fs[0], proof = fs[1]; var body = { action: "save", kind: ED.kind, record: r }; if (file) body.file = file; if (proof) body.proof = proof; return api(body); }).then(function (j) {
       upsertLocal(ED.kind, j.record); if (ED.kind === "prices") salesChanged();
       if (ED.kind === "staff" || ED.kind === "staffchg" || ED.kind === "staffot") refreshPayroll();
       setSync("ok", "Saved " + timeNow());
@@ -2223,7 +2235,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "payStatus", l: "Payment status", t: "select", opts: function () { return ["Unpaid", "Paid"]; }, req: 1, get: function (r) { return payInfo("bills", r).paid ? "Paid" : "Unpaid"; } },
       { k: "due", l: "Due date", t: "date", hint: "Default: invoice date (or today) + Settings › Bill due (days)", when: function (g) { return g("payStatus") !== "Paid"; } },
       { k: "paidDate", l: "Paid date", t: "date", when: function (g) { return g("payStatus") === "Paid"; } }, { k: "payRef", l: "Payment reference", t: "text", hint: "Receipt / bank ref", when: function (g) { return g("payStatus") === "Paid"; } },
-      { k: "file", l: "Attach invoice / bill (PDF or photo, optional — max 10 MB)", t: "file" }, { k: "notes", l: "Notes", t: "long", w: 3 }
+      { k: "file", l: "Attach invoice / bill (PDF or photo, optional — max 10 MB)", t: "file" },
+      { k: "proof", l: "Payment proof (PDF or photo, optional — max 10 MB)", t: "proof", when: function (g) { return g("payStatus") === "Paid"; } }, { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
   KINDS.expenses = { label: "Expense", plural: "Operating expenses", list: "expenses", dateField: "month", group: "kpi",
     intro: "Monthly operating expenses per station other than electricity (salaries, rent, internet, repairs…). They reduce the operating margin on the Station KPI tab. One row per station, month and category is enough.",
@@ -2234,7 +2247,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "payStatus", l: "Payment status", t: "select", opts: function () { return ["Unpaid", "Paid"]; }, req: 1, get: function (r) { return payInfo("expenses", r).paid ? "Paid" : "Unpaid"; } },
       { k: "due", l: "Due date", t: "date", hint: "Default: the day it is entered + Settings › Bill due (days)", when: function (g) { return g("payStatus") !== "Paid"; } },
       { k: "paidDate", l: "Paid date", t: "date", when: function (g) { return g("payStatus") === "Paid"; } }, { k: "payRef", l: "Payment reference", t: "text", hint: "Receipt / bank ref", when: function (g) { return g("payStatus") === "Paid"; } },
-      { k: "file", l: "Attach invoice / bill (PDF or photo, optional — max 10 MB)", t: "file" }, { k: "notes", l: "Notes", t: "long", w: 3 }
+      { k: "file", l: "Attach invoice / bill (PDF or photo, optional — max 10 MB)", t: "file" },
+      { k: "proof", l: "Payment proof (PDF or photo, optional — max 10 MB)", t: "proof", when: function (g) { return g("payStatus") === "Paid"; } }, { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
   var PAYROLL = "Staff payroll", BENEFITS = "Staff extra benefits";   // base salary from Station control; overtime, public holidays and bonuses from Bills & expenses
   var PAY_CATS = [[PAYROLL, 3], [BENEFITS, 4]];
