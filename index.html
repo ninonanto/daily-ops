@@ -298,7 +298,13 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 .sc-wrap { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
 .sc-list { position: sticky; top: 8px; max-height: calc(100vh - 40px); overflow: auto; padding: 8px; }
 .sc-list input { width: 100%; margin-bottom: 8px; }
-.sc-grp { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 10px 4px 4px; font-weight: 700; }
+.sc-grp { display: flex; align-items: center; gap: 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; margin: 14px 0 4px; padding: 6px 8px; border-radius: 8px; border-left: 4px solid var(--gc, var(--muted)); background: color-mix(in srgb, var(--gc, var(--muted)) 11%, transparent); color: var(--gc, var(--muted)); }
+.sc-grp:first-of-type { margin-top: 6px; } .sc-grp .cnt { margin-left: auto; background: var(--gc, var(--muted)); color: #fff; border-radius: 9px; padding: 0 7px; font-size: 11px; letter-spacing: 0; }
+.sc-grp input, .sc-row input { width: auto; margin: 0; accent-color: var(--gc, var(--accent)); cursor: pointer; }
+.sc-row { display: flex; align-items: center; gap: 4px; margin-left: 6px; padding-left: 6px; border-left: 2px solid color-mix(in srgb, var(--gc, var(--muted)) 35%, transparent); }
+.sc-row .sc-item { flex: 1; } .sc-row.picked .sc-item:not([aria-selected="true"]) { background: color-mix(in srgb, var(--gc, var(--accent)) 10%, transparent); }
+.sc-pickbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 2px; padding: 6px 8px; border-radius: 8px; background: var(--bg); font-size: 12.5px; } .sc-pickbar .btn { padding: 3px 9px; font-size: 12px; }
+.sc-gtbl td, .sc-gtbl th { white-space: nowrap; } .sc-gtbl tr.click { cursor: pointer; }
 .sc-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px; cursor: pointer; font: inherit; color: inherit; }
 .sc-item:hover { background: var(--bg); } .sc-item[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
 .sc-item small { opacity: .7; }
@@ -3279,7 +3285,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("alMore").hidden = !AL.more;
   }
   /* ---------- Station control: everything about one station on one page ---------- */
-  var SC = { id: "", q: "", span: "6m" };
+  var SC = { id: "", q: "", span: "6m", multi: [], view: "one" };
+  var SC_GC = { "VET-owned": "#0f766e", "Franchised (PNP)": "#6b5ca5", "HSP": "#b26a00", "": "#667085" };
   function staffById(id) { return (S.data.staff || []).filter(function (m) { return m.id === id; })[0]; }
   function staffChanges(m) { return (S.data.staffchg || []).filter(function (c) { return active(c) && c.staff === m.id; }).sort(function (a, b) { return a.effective < b.effective ? -1 : a.effective > b.effective ? 1 : (a.created < b.created ? -1 : 1); }); }
   /* where a person is and what applies on day d: the hiring record, then every change dated on or before d */
@@ -3484,19 +3491,150 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var groups = byRoad ? (function () { var o = []; list.forEach(function (s) { nrsOf(s).forEach(function (r) { if (o.indexOf(r) < 0) o.push(r); }); });
         o.sort(function (a, b) { var x = parseInt(a.slice(2), 10), y = parseInt(b.slice(2), 10); return x - y || (a < b ? -1 : 1); }); return o.map(function (r) { return [r, r]; }).concat([["", "No NR set"]]); })()
       : [["VET-owned", "VET-owned"], ["Franchised (PNP)", "Franchised (PNP)"], ["HSP", "Host-site (HSP)"]];
-    var lh = groups.map(function (g) {
+    SC.multi = (SC.multi || []).filter(function (id) { return S.cfg.stById[id]; });
+    var gIds = {};
+    var lh = groups.map(function (g, gi) {
       var it = list.filter(function (s) { return (byRoad ? (g[0] ? nrsOf(s).indexOf(g[0]) >= 0 : !s.nr) : typeGroup(s.type) === g[0]) && (!q || (s.id + " " + s.name + " " + s.short + " " + s.province + " " + (s.nr || "")).toLowerCase().indexOf(q) >= 0); });
       if (!it.length) return "";
-      return '<div class="sc-grp">' + esc(g[1]) + " · " + it.length + "</div>" + it.map(function (s) {
-        return '<button type="button" class="sc-item" data-sc="' + esc(s.id) + '" aria-selected="' + (s.id === SC.id) + '"><span>' + esc(s.short) + (s.active ? "" : ' <small>(inactive)</small>') + "</span><small>" + esc(s.id) + "</small></button>"; }).join("");
+      var gc = byRoad ? (g[0] ? "#b45309" : "#667085") : SC_GC[g[0]] || "#667085", ids = it.map(function (s) { return s.id; }), nOn = ids.filter(function (id) { return SC.multi.indexOf(id) >= 0; }).length;
+      gIds[gi] = ids;
+      return '<div style="--gc:' + gc + '"><div class="sc-grp"><input type="checkbox" data-pickgrp="' + gi + '" title="Select every station in ' + esc(g[1]) + '"' + (nOn === ids.length ? " checked" : "") + (nOn && nOn < ids.length ? ' data-ind="1"' : "") + '><i class="ti ' + (byRoad ? "ti-road" : g[0] === "VET-owned" ? "ti-building" : g[0] === "HSP" ? "ti-home-share" : "ti-building-store") + '"></i>' + esc(g[1]) + '<span class="cnt">' + it.length + "</span></div>" + it.map(function (s) {
+        var on = SC.multi.indexOf(s.id) >= 0;
+        return '<div class="sc-row' + (on ? " picked" : "") + '"><input type="checkbox" data-pick="' + esc(s.id) + '" title="Add to the group view"' + (on ? " checked" : "") + '><button type="button" class="sc-item" data-sc="' + esc(s.id) + '" aria-selected="' + (SC.view !== "group" && s.id === SC.id) + '"><span>' + esc(s.short) + (s.active ? "" : ' <small>(inactive)</small>') + "</span><small>" + esc(s.id) + "</small></button></div>"; }).join("") + "</div>";
     }).join("");
+    var nPick = SC.multi.length;
+    var pickBar = nPick ? '<div class="sc-pickbar"><b>' + nPick + "</b> selected" + (nPick > 1 ? '<button class="btn" type="button" id="scGrpGo"' + (SC.view === "group" ? " disabled" : "") + '><i class="ti ti-layout-grid"></i> View group</button>' : '<span class="muted">· tick one more to compare</span>') + '<button class="btn ghost" type="button" id="scGrpClr">Clear</button></div>' : '<p class="small muted" style="margin:2px 2px 0">Tick stations (or a whole group) to see them together.</p>';
     el.innerHTML = '<div class="sc-wrap"><div class="panel sc-list noprint">' + (S.role === "admin" ? '<button class="btn" type="button" id="scNew" style="width:100%;margin-bottom:8px">+ Add station</button>' : "") + '<input type="search" id="scQ" placeholder="Search stations…" value="' + esc(SC.q) + '">' +
-      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '">Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> National road</button></div>' + (lh || '<p class="muted">No match.</p>') + '</div><div id="scBody"></div></div>';
+      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '"><i class="ti ti-category"></i> Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> Route (NR)</button></div>' + pickBar + (lh || '<p class="muted">No match.</p>') + '</div><div id="scBody"></div></div>';
     if ($("scNew")) $("scNew").onclick = function () { openRecord("station", null); };
     el.querySelectorAll("[data-grp]").forEach(function (b) { b.onclick = function () { SC.group = b.getAttribute("data-grp"); renderStCtl(); }; });
     $("scQ").oninput = function () { SC.q = this.value; var pos = this.selectionStart; renderStCtl(); var i = $("scQ"); i.focus(); i.setSelectionRange(pos, pos); };
-    el.querySelectorAll("[data-sc]").forEach(function (b) { b.onclick = function () { SC.id = b.getAttribute("data-sc"); renderStCtl(); }; });
-    drawStCtl();
+    el.querySelectorAll("[data-sc]").forEach(function (b) { b.onclick = function () { SC.id = b.getAttribute("data-sc"); SC.view = "one"; renderStCtl(); }; });
+    el.querySelectorAll("[data-ind]").forEach(function (c) { c.indeterminate = true; });
+    var pickSet = function (ids, on) { ids.forEach(function (id) { var i = SC.multi.indexOf(id); if (on && i < 0) SC.multi.push(id); if (!on && i >= 0) SC.multi.splice(i, 1); }); SC.view = SC.multi.length > 1 ? "group" : "one"; renderStCtl(); };
+    el.querySelectorAll("[data-pick]").forEach(function (c) { c.onchange = function () { pickSet([c.getAttribute("data-pick")], c.checked); }; });
+    el.querySelectorAll("[data-pickgrp]").forEach(function (c) { c.onchange = function () { pickSet(gIds[c.getAttribute("data-pickgrp")] || [], c.checked); }; });
+    if ($("scGrpGo")) $("scGrpGo").onclick = function () { SC.view = "group"; renderStCtl(); };
+    if ($("scGrpClr")) $("scGrpClr").onclick = function () { SC.multi = []; SC.view = "one"; renderStCtl(); };
+    if (SC.view === "group" && SC.multi.length > 1) drawScGroup(); else drawStCtl();
+  }
+  /* Station control — group view: several stations side by side (last week or last 6 months), with a combined chart and an Excel report */
+  function scGroupData(ids) {
+    var td2 = today(), sr = S.data.salesRange || {}, last = sr.last && sr.last < td2 ? sr.last : td2, khr = S.cfg.khrUsd || 4000, wk = SC.span === "7d";
+    var P = {}, ids2 = ids.slice();
+    if (wk) { P.from = addDays(last, -6); P.to = last; P.pf = addDays(last, -13); P.pt = addDays(last, -7); P.cols = []; for (var i = 0; i < 7; i++) P.cols.push(addDays(P.from, i)); }
+    else { var endM = last.slice(0, 7); P.cols = []; for (var j = 5; j >= 0; j--) P.cols.push(monthAdd(endM + "-01", -j).slice(0, 7)); P.from = P.cols[0] + "-01"; if (sr.first && sr.first > P.from) P.from = sr.first; P.to = last; P.partial = last !== monthEnd(endM + "-01"); }
+    var cur = calc(P.from, P.to, ids2, Date.now()).st, prev = wk ? calc(P.pf, P.pt, ids2, Date.now()).st : null, iss = calc(addDays(td2, -365), td2, ids2, Date.now()).st;
+    var cell = {};   // [id][col] = { rev USD, kwh }
+    if (wk) P.cols.forEach(function (d) { var c = calc(d, d, ids2, Date.now()).st; ids2.forEach(function (id) { (cell[id] = cell[id] || {})[d] = { rev: c[id].rev / khr, kwh: c[id].kwh, ses: c[id].sessions }; }); });
+    else {
+      ids2.forEach(function (id) { cell[id] = {}; P.cols.forEach(function (m) { cell[id][m] = { rev: 0, kwh: 0, ses: 0 }; }); });
+      (S.sales ? S.sales.monthly : []).forEach(function (m) { var c = cell[m[1]] && cell[m[1]][m[0]]; if (c) { c.rev += (+m[5] || 0) / khr; c.kwh += +m[4] || 0; c.ses += +m[2] || 0; } });
+      (S.data.nonsys || []).forEach(function (n) { if (!active(n)) return; var c = cell[n.station] && cell[n.station][String(n.date).slice(0, 7)]; if (c) { c.rev += (+n.revenue || 0) / khr; c.kwh += +n.kwh || 0; } });
+    }
+    var rows = ids2.map(function (id) {
+      var s = S.cfg.stById[id], b = cur[id], p = prev ? prev[id] : null, A = iss[id], tgt = targetUsd(id, P.from, P.to);
+      var auds = (S.data.audits || []).filter(function (a) { return active(a) && a.station === id && a.auditStatus !== "Draft"; }).sort(function (x, y) { return x.date < y.date ? 1 : -1; });
+      var caps = (S.data.caps || []).filter(function (c) { return active(c) && c.station === id && !capClosed(c); });
+      return { id: id, name: s.short, type: typeGroup(s.type), nr: s.nr || "", ses: b.sessions, kwh: b.kwh, rev: b.rev / khr, prevRev: p ? p.rev / khr : null, prevSes: p ? p.sessions : null, prevKwh: p ? p.kwh : null, tgt: tgt, ok: b.ok,
+        succ: b.sessions ? b.ok / b.sessions : NaN, up: b.cap ? 1 - b.downHrs / b.cap : NaN, cap: b.cap, down: b.downHrs, audit: auds[0] || null, caps: caps.length, capOver: caps.filter(function (c) { return capInfo(c).overdue; }).length, openF: A.openF, openC: A.openC, openI: A.openI, cell: cell[id] };
+    });
+    var T = { ses: 0, kwh: 0, rev: 0, tgt: 0, ok: 0, cap: 0, down: 0, prevRev: 0, prevSes: 0, prevKwh: 0 };
+    rows.forEach(function (r) { ["ses", "kwh", "rev", "tgt", "ok", "cap", "down"].forEach(function (k) { T[k] += +r[k] || 0; }); if (wk) { T.prevRev += r.prevRev || 0; T.prevSes += r.prevSes || 0; T.prevKwh += r.prevKwh || 0; } });
+    T.succ = T.ses ? T.ok / T.ses : NaN; T.up = T.cap ? 1 - T.down / T.cap : NaN;
+    var staff = [];
+    if (can("staff")) {
+      var td = today();
+      (S.data.staff || []).filter(active).forEach(function (m) { var x = staffState(m, td); if (ids2.indexOf(x.station) >= 0 && x.status !== "Left") staff.push({ st: x.station, name: m.name, id: m.id, pos: x.position || "", shift: m.shift || "", phone: m.phone || "", start: m.start || "", status: x.status || "" }); });
+      staff.sort(function (a, b) { return ids2.indexOf(a.st) - ids2.indexOf(b.st) || (a.name < b.name ? -1 : 1); });
+    }
+    return { P: P, rows: rows, T: T, wk: wk, last: last, staff: staff };
+  }
+  function scStaffHtml(G) {
+    if (!can("staff")) return "";
+    var only = !!SC.attOnly, L = G.staff.filter(function (x) { return !only || /attend/i.test(x.pos); });
+    var per = {}; L.forEach(function (x) { per[x.st] = (per[x.st] || 0) + 1; });
+    return '<div class="panel" style="margin-top:14px"><div class="section-title" style="margin:0"><h3 style="margin:0"><i class="ti ti-users"></i> Staff at these stations · ' + L.length + '</h3><label class="small inrow" style="gap:6px;cursor:pointer"><input type="checkbox" id="scAttOnly"' + (only ? " checked" : "") + ' style="width:auto"> Service attendants only</label></div>' +
+      (L.length ? '<div class="tbl-wrap" style="margin-top:8px"><table class="sc-gtbl nosort"><thead><tr><th>Station</th><th>Name</th><th>Staff ID</th><th>Position</th><th>Shift</th><th>Phone</th><th>Started</th><th>Status</th></tr></thead><tbody>' +
+        L.map(function (x, i) { var first = i === 0 || L[i - 1].st !== x.st;
+          return '<tr class="click" data-open="staff" data-id="' + esc(x.id) + '"' + (first && i ? ' style="border-top:2px solid var(--line)"' : "") + "><td>" + (first ? "<b>" + esc(stName(x.st)) + '</b> <span class="small muted">' + per[x.st] + "</span>" : "") + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.id) + "</td><td>" + esc(x.pos) + "</td><td>" + esc(x.shift) + "</td><td>" + esc(x.phone || "—") + "</td><td>" + (x.start ? fDate(x.start) : "—") + '</td><td><span class="chip ' + (x.status === "Suspended" ? "bad" : x.status === "Probation" ? "warn" : "ok") + '">' + esc(x.status || "Active") + "</span></td></tr>"; }).join("") + "</tbody></table></div>"
+        : '<p class="muted">No ' + (only ? "service attendants" : "staff") + " recorded at these stations (partner and host sites usually have no VET staff).</p>") +
+      (G.rows.some(function (r) { return !per[r.id]; }) && L.length ? '<p class="small muted" style="margin:6px 0 0">No ' + (only ? "attendants" : "staff") + " recorded at: " + esc(G.rows.filter(function (r) { return !per[r.id]; }).map(function (r) { return r.name; }).join(", ")) + ".</p>" : "") + "</div>";
+  }
+  function drawScGroup() {
+    var body = $("scBody"), ids = SC.multi.slice(); if (!body) return;
+    var wk = SC.span === "7d";
+    body.innerHTML = '<div class="panel"><div class="section-title" style="margin:0"><div><h2 style="margin:0">Group view · ' + ids.length + ' stations</h2><div class="sc-sub">' + esc(ids.map(function (id) { return (S.cfg.stById[id] || {}).short || id; }).join(" · ")) + '</div></div>' +
+      '<div class="inrow"><div class="sc-seg noprint" style="margin:0"><span class="small muted">Show</span><button type="button" data-span="7d" aria-selected="' + wk + '">Last week</button><button type="button" data-span="6m" aria-selected="' + !wk + '">Last 6 months</button></div>' +
+      '<button class="btn ghost" type="button" id="scGrpX"><i class="ti ti-file-spreadsheet"></i> Export (.xlsx)</button></div></div><div id="scGrpBody"><p class="muted">Loading…</p></div></div>';
+    body.querySelectorAll("[data-span]").forEach(function (b) { b.onclick = function () { SC.span = b.getAttribute("data-span"); drawScGroup(); }; });
+    var td2 = today(), from = wk ? addDays(td2, -21) : monthAdd(td2.slice(0, 8) + "01", -6);
+    ensureSales(from, td2).then(function () {
+      if (SC.view !== "group" || !$("scGrpBody")) return;
+      var G = scGroupData(ids), P = G.P, T = G.T;
+      $("scGrpX").onclick = function () { exportScGroup(G); };
+      var chg = function (x, y) { if (!wk || !y) return ""; var d = x / y - 1; return Math.abs(d) < 0.005 ? "" : ' <span class="small" style="color:' + (d > 0 ? "var(--ok)" : "var(--crit)") + '">' + (d > 0 ? "▲" : "▼") + Math.round(Math.abs(d) * 100) + "%</span>"; };
+      var vt = function (r) { return r.tgt ? '<span class="chip ' + (r.rev / r.tgt >= 1 ? "ok" : r.rev / r.tgt >= 0.9 ? "warn" : "bad") + '">' + pct(r.rev / r.tgt, 0) + "</span>" : '<span class="muted">—</span>'; };
+      var iss = function (r) { var n = (r.openF || 0) + (r.openC || 0) + (r.openI || 0); return n ? '<span class="chip bad" title="faults ' + (r.openF || 0) + " · complaints " + (r.openC || 0) + " · incidents " + (r.openI || 0) + '">' + n + "</span>" : "0"; };
+      var period = wk ? fDate(P.from).slice(0, 6) + " – " + fDate(P.to) + " (vs " + fDate(P.pf).slice(0, 6) + " – " + fDate(P.pt).slice(0, 6) + ")" : MON[+P.cols[0].slice(5) - 1] + " " + P.cols[0].slice(0, 4) + " – " + fDate(P.to) + (P.partial ? " (current month so far)" : "");
+      var h = '<p class="small muted" style="margin:8px 0">' + esc(period) + " · revenue = system + non-system sales · sales imported up to " + fDate(G.last) + "</p>" +
+        '<div style="height:260px;margin-bottom:12px"><canvas id="scGrpC"></canvas></div>' +
+        '<div class="tbl-wrap"><table class="sc-gtbl nosort"><thead><tr><th>Station</th><th>Type</th><th>Route</th><th class="num">Sessions</th><th class="num">Energy (kWh)</th><th class="num">Revenue (USD)</th><th>vs target</th><th class="num">Success</th><th class="num">Uptime</th><th>Last audit</th><th class="num">Open issues</th><th class="num">Open CAPs</th></tr></thead><tbody>' +
+        G.rows.map(function (r) { return '<tr class="click" data-scgo="' + esc(r.id) + '" title="Open ' + esc(r.name) + '"><td><b>' + esc(r.name) + '</b> <span class="small muted">' + esc(r.id) + '</span></td><td><span class="chip" style="border-color:' + SC_GC[r.type] + ";color:" + SC_GC[r.type] + '">' + esc(r.type === "Franchised (PNP)" ? "PNP" : r.type === "VET-owned" ? "VET" : r.type) + "</span></td><td>" + esc(r.nr || "—") + '</td><td class="num">' + n0(r.ses) + chg(r.ses, r.prevSes) + '</td><td class="num">' + n0(r.kwh) + chg(r.kwh, r.prevKwh) + '</td><td class="num"><b>$' + n0(r.rev) + "</b>" + chg(r.rev, r.prevRev) + "</td><td>" + vt(r) + '</td><td class="num">' + pct(r.succ, 1) + '</td><td class="num">' + pct(r.up, 1) + "</td><td>" + (r.audit ? fDate(r.audit.date).slice(0, 9) + (kNum(r.audit.score) ? "" : " · " + pct(r.audit.score, 0)) : '<span class="muted">none</span>') + '</td><td class="num">' + iss(r) + '</td><td class="num">' + (r.caps ? n0(r.caps) + (r.capOver ? ' <span class="chip bad">' + r.capOver + " late</span>" : "") : "0") + "</td></tr>"; }).join("") +
+        '<tr class="total"><td><b>Total · ' + G.rows.length + ' stations</b></td><td></td><td></td><td class="num"><b>' + n0(T.ses) + "</b>" + chg(T.ses, T.prevSes) + '</td><td class="num"><b>' + n0(T.kwh) + "</b>" + chg(T.kwh, T.prevKwh) + '</td><td class="num"><b>$' + n0(T.rev) + "</b>" + chg(T.rev, T.prevRev) + "</td><td>" + vt(T) + '</td><td class="num">' + pct(T.succ, 1) + '</td><td class="num">' + pct(T.up, 1) + '</td><td></td><td class="num">' + n0(G.rows.reduce(function (a, r) { return a + (r.openF || 0) + (r.openC || 0) + (r.openI || 0); }, 0)) + '</td><td class="num">' + n0(G.rows.reduce(function (a, r) { return a + r.caps; }, 0)) + "</td></tr></tbody></table></div>" +
+        '<p class="small muted" style="margin:6px 0 0">Click a station to open it. ' + (wk ? "▲▼ = change against the week before. " : "") + "Open issues = open faults + complaints + incidents now.</p>";
+      $("scGrpBody").innerHTML = h + scStaffHtml(G);
+      var attBind = function () { var c = $("scAttOnly"); if (c) c.onchange = function () { SC.attOnly = c.checked; c.closest(".panel").outerHTML = scStaffHtml(G); attBind(); }; };
+      attBind();
+      $("scGrpBody").querySelectorAll("[data-scgo]").forEach(function (tr) { tr.onclick = function () { SC.id = tr.getAttribute("data-scgo"); SC.view = "one"; renderStCtl(); }; });
+      if (window.Chart) {
+        if (S.charts.scGrp) S.charts.scGrp.destroy();
+        var PAL = ["#0f766e", "#6b5ca5", "#c08a1e", "#3b82a0", "#b42318", "#7a9e3f", "#b5568f", "#4f6d7a", "#d97706", "#2f855a", "#8b5cf6", "#94a3b8"];
+        var lab = P.cols.map(function (c, i) { if (wk) { var x = new Date(c + "T00:00:00"); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x.getDay()] + " " + fDate(c).slice(0, 6); } return MON[+c.slice(5) - 1] + " " + c.slice(2, 4) + (P.partial && i === 5 ? "*" : ""); });
+        var ds = G.rows.map(function (r, i) { return { type: "bar", label: r.name, data: P.cols.map(function (c) { return Math.round((r.cell[c] || {}).rev || 0); }), backgroundColor: PAL[i % PAL.length], stack: "s", order: 2 }; });
+        var tg = P.cols.map(function (c) { if (!wk && c + "-31" < P.from) return null; var t = 0; G.rows.forEach(function (r) { t += wk ? targetUsd(r.id, c, c) : +targetOf(r.id, c) || 0; }); return t ? Math.round(t) : null; });
+        if (tg.some(function (t) { return t; })) ds.push({ type: "line", label: wk ? "Daily target (all)" : "Monthly target (all)", data: tg, borderColor: "#111827", borderDash: [5, 4], pointRadius: 2, fill: false, order: 0 });
+        S.charts.scGrp = new Chart($("scGrpC"), { type: "bar", data: { labels: lab, datasets: ds }, options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom", labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": $" + n0(c.parsed.y); }, footer: function (it) { var t = 0; it.forEach(function (x) { if (x.dataset.stack === "s") t += x.parsed.y; }); return "Total: $" + n0(t); } } } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { callback: function (v) { return "$" + n0(v); } } } } } });
+      }
+    }).catch(function (e) { if ($("scGrpBody")) $("scGrpBody").innerHTML = '<p class="err-box">Could not load sales: ' + esc(e.message || e) + "</p>"; });
+  }
+  function exportScGroup(G) { withExcel(function (EJ) { return exportScGroupXl(EJ, G); }, function () { exportScGroupPlain(G); }); }
+  function scGroupName(G) { return "Station_Group_" + (G.wk ? "Week_" + G.P.from + "_to_" + G.P.to : "6M_" + G.P.cols[0] + "_to_" + G.P.cols[5]) + ".xlsx"; }
+  function exportScGroupXl(EJ, G) {
+    var X = XBook(EJ), P = G.P, wk = G.wk, colLab = function (c) { return wk ? c : c + (P.partial && c === P.cols[5] ? " (so far)" : ""); };
+    var info = ["Stations (" + G.rows.length + "): " + G.rows.map(function (r) { return r.id + " " + r.name; }).join(", "), (wk ? "Last week " + P.from + " to " + P.to + " · compared with " + P.pf + " to " + P.pt : "Last 6 months " + P.cols[0] + " to " + P.to) + " · sales imported up to " + G.last, "Revenue = system + non-system sales, USD at " + n0(S.cfg.khrUsd) + " KHR · Exported " + nowStr() + " by " + S.user];
+    var cols = [{ h: "Station ID", w: 10 }, { h: "Station", w: 20, wrap: true }, { h: "Type", w: 14 }, { h: "Route", w: 10 }, { h: "Sessions", w: 10, f: "int" }, { h: "Energy kWh", w: 12, f: "int" }, { h: "Revenue USD", w: 12, f: "usd" }];
+    if (wk) cols = cols.concat([{ h: "Revenue week before", w: 12, f: "usd" }, { h: "Change", w: 9, f: "pct" }]);
+    cols = cols.concat([{ h: "Target USD", w: 11, f: "usd" }, { h: "vs target", w: 9, f: "pct" }, { h: "Session success", w: 9, f: "pct" }, { h: "Charger uptime", w: 9, f: "pct" }, { h: "Last audit", w: 11, center: true }, { h: "Audit score", w: 9, f: "pct" }, { h: "Open issues", w: 8, f: "int" }, { h: "Open CAPs", w: 8, f: "int" }]);
+    var sh = X.sheet("Summary", { title: "STATION GROUP REPORT — " + (wk ? "LAST WEEK" : "LAST 6 MONTHS"), docKey: "Period report", info: info, freezeCols: 2, cols: cols });
+    var line = function (r, tot) {
+      var v = [tot ? "All" : r.id, tot ? "Total · " + G.rows.length + " stations" : r.name, tot ? "" : r.type, tot ? "" : r.nr, Math.round(r.ses), Math.round(r.kwh), Math.round(r.rev * 100) / 100];
+      if (wk) v = v.concat([r.prevRev === null ? "" : Math.round(r.prevRev * 100) / 100, r.prevRev ? r.rev / r.prevRev - 1 : ""]);
+      return v.concat([r.tgt ? Math.round(r.tgt) : "", r.tgt ? r.rev / r.tgt : "", isNaN(r.succ) ? "" : r.succ, isNaN(r.up) ? "" : r.up, tot || !r.audit ? "" : r.audit.date, tot || !r.audit || kNum(r.audit.score) ? "" : r.audit.score, tot ? G.rows.reduce(function (a, x) { return a + (x.openF || 0) + (x.openC || 0) + (x.openI || 0); }, 0) : (r.openF || 0) + (r.openC || 0) + (r.openI || 0), tot ? G.rows.reduce(function (a, x) { return a + x.caps; }, 0) : r.caps]);
+    };
+    G.rows.forEach(function (r) { sh.add(line(r)); });
+    sh.add(line(G.T, true), { bold: true, fill: sh.SOFT }); sh.done();
+    [["Revenue USD", "rev", "usd"], ["Energy kWh", "kwh", "int"], ["Sessions", "ses", "int"]].forEach(function (k) {
+      if (!wk && k[1] === "ses") return;
+      var m = X.sheet(k[0] + (wk ? " by day" : " by month"), { title: k[0].toUpperCase() + (wk ? " BY DAY" : " BY MONTH"), docKey: "Period report", info: info, freezeCols: 2, cols: [{ h: "Station ID", w: 10 }, { h: "Station", w: 20, wrap: true }].concat(P.cols.map(function (c) { return { h: colLab(c), w: 12, f: k[2] }; })).concat([{ h: "Total", w: 13, f: k[2] }]) });
+      var tot = P.cols.map(function () { return 0; });
+      G.rows.forEach(function (r) { var vals = P.cols.map(function (c, i) { var v = (r.cell[c] || {})[k[1]] || 0; tot[i] += v; return k[2] === "usd" ? Math.round(v * 100) / 100 : Math.round(v); }); m.add([r.id, r.name].concat(vals).concat([vals.reduce(function (a, b) { return a + b; }, 0)])); });
+      m.add(["All", "Total"].concat(tot.map(function (v) { return k[2] === "usd" ? Math.round(v * 100) / 100 : Math.round(v); })).concat([Math.round(tot.reduce(function (a, b) { return a + b; }, 0) * 100) / 100]), { bold: true, fill: m.SOFT }); m.done();
+    });
+    if (can("staff")) {
+      var L = G.staff.filter(function (x) { return !SC.attOnly || /attend/i.test(x.pos); });
+      var sf = X.sheet("Staff", { title: (SC.attOnly ? "SERVICE ATTENDANTS" : "STAFF") + " AT THE SELECTED STATIONS", docKey: "Period report", info: [info[0], "Current staff on " + fDate(today()) + " (" + L.length + ")" + (SC.attOnly ? " · service attendants only" : ""), info[2]], freezeCols: 2,
+        cols: [{ h: "Station ID", w: 10 }, { h: "Station", w: 18, wrap: true }, { h: "Name", w: 24, wrap: true }, { h: "Staff ID", w: 10 }, { h: "Position", w: 18, wrap: true }, { h: "Shift", w: 12 }, { h: "Phone", w: 14 }, { h: "Started", w: 11, center: true }, { h: "Status", w: 11 }] });
+      L.forEach(function (x) { sf.add([x.st, stName(x.st), x.name, x.id, x.pos, x.shift, x.phone, x.start, x.status || "Active"]); });
+      if (!L.length) sf.add(["", "No staff recorded at these stations"]);
+      sf.done();
+    }
+    return X.save(scGroupName(G));
+  }
+  function exportScGroupPlain(G) {
+    var rows = [["Station ID", "Station", "Type", "Route", "Sessions", "Energy kWh", "Revenue USD", "Target USD", "Session success", "Charger uptime", "Open CAPs"]];
+    G.rows.forEach(function (r) { rows.push([r.id, r.name, r.type, r.nr, r.ses, Math.round(r.kwh), Math.round(r.rev * 100) / 100, Math.round(r.tgt), r.succ, r.up, r.caps]); });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Summary"); xlSave(wb, scGroupName(G));
   }
   function docExpiryChip(r) {
     if (!r.expiry) return '<span class="chip idle">No expiry</span>';
@@ -4622,7 +4760,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (j.caps) S.data.caps = j.caps;
       AU.editing = JSON.parse(JSON.stringify(j.audit)); AU.dirty = false; AU.err = "";
       setSync("ok", "Saved " + timeNow()); updateCounts();
-      renderAuditEditor();
+      AU.editing = null; renderAuditList(); window.scrollTo(0, 0);
       notice(submit ? "Audit " + esc(j.audit.id) + " submitted." + (j.newCaps && j.newCaps.length ? " Added to the CAP list: " + esc(j.newCaps.join(", ")) + "." : "") + (j.syncedCaps && j.syncedCaps.length ? " Updated in the CAP list: " + esc(j.syncedCaps.join(", ")) + "." : "") : "Audit " + esc(j.audit.id) + " saved." + (j.syncedCaps && j.syncedCaps.length ? " Updated in the CAP list: " + esc(j.syncedCaps.join(", ")) + "." : ""), "info");
       setTimeout(function () { notice(""); }, 6000);
     }).catch(function (e) {
@@ -4639,7 +4777,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     setSync("busy", "Saving…");
     api({ action: "verifyAudit", id: a.id, op: op, updated: a.updated, reason: reason }).then(function (j) {
       var list = S.data.audits; for (var i = 0; i < list.length; i++) if (list[i].id === j.audit.id) list[i] = j.audit;
-      AU.editing = JSON.parse(JSON.stringify(j.audit)); AU.dirty = false; setSync("ok", "Saved " + timeNow()); renderAuditEditor();
+      AU.dirty = false; setSync("ok", "Saved " + timeNow());
+      if (op === "verify" || op === "void") { AU.editing = null; renderAuditList(); window.scrollTo(0, 0); notice("Audit " + esc(j.audit.id) + (op === "verify" ? " verified and locked." : " voided."), "ok"); setTimeout(function () { notice(""); }, 6000); }
+      else { AU.editing = JSON.parse(JSON.stringify(j.audit)); renderAuditEditor(); }
     }).catch(function (e) { $("auErr").textContent = errText(e); setSync("err", "Failed " + timeNow()); });
   }
   var EVAL = { C: ["Compliant", 1, "c"], PC: ["Partially Compliant", 0.5, "pc"], NC: ["Non-Compliant", 0, "nc"], NA: ["N/A", "", "na"] };
