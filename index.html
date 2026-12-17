@@ -923,7 +923,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var days = daysBetween(from, to) + 1;
     var R = { from: from, to: to, days: days, st: {}, net: null, daily: {}, cust: {}, types: {}, chargers: {}, heat: [], faultCat: {}, compCat: {}, compCh: {}, incSev: {}, incType: {} };
     function blank() { return { sessions: 0, ok: 0, failed: 0, canceled: 0, kwh: 0, rev: 0, cost: 0, nsRev: 0, nsKwh: 0, nsSessions: 0, nsBad: 0, nsCost: 0, cap: 0, faults: 0, downHrs: 0, mttrSum: 0, mttrN: 0, openF: 0,
-      comp: 0, slaY: 0, slaN: 0, openC: 0, overC: 0, inc: 0, critMaj: 0, injuries: 0, cost$: 0, repY: 0, repN: 0, openI: 0, overI: 0, chargers: 0 }; }
+      comp: 0, slaY: 0, slaN: 0, openC: 0, overC: 0, inc: 0, critMaj: 0, injuries: 0, cost$: 0, repY: 0, repN: 0, openI: 0, overI: 0, chargers: 0, durMin: 0, durKwh: 0 }; }
     ids.forEach(function (id) {
       var s = S.cfg.stById[id], b = blank();
       var openDays = days;
@@ -938,6 +938,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       if (r[0] < from || r[0] > to || !set[r[1]]) return;
       var b = R.st[r[1]];
       b.sessions += r[4]; b.ok += r[5]; b.failed += r[6]; b.canceled += r[7]; b.kwh += r[8]; b.rev += r[9]; b.cost += r[10];
+      // charging minutes from the export, capped at 10 h a session (a few exports carry impossible durations)
+      if (+r[12] > 0) { b.durMin += Math.min(+r[12], r[4] * 600); b.durKwh += r[8]; }
       var dd = R.daily[r[0]]; dd.sessions += r[4]; dd.bad += r[6] + r[7]; dd.rev += r[9];
       var c = R.cust[r[3]] || (R.cust[r[3]] = { sessions: 0, ok: 0, kwh: 0, rev: 0 }); c.sessions += r[4]; c.ok += r[5]; c.kwh += r[8]; c.rev += r[9];
       var ck = r[1] + "|" + r[2], ch = R.chargers[ck] || (R.chargers[ck] = { station: r[1], charger: r[2], sessions: 0, failed: 0, canceled: 0, kwh: 0, rev: 0, faults: 0, downHrs: 0 });
@@ -4114,6 +4116,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       v.A2 = ok ? 1 - (x.bad + x.nsBad) / (x.sessions + x.nsSessions) : "";
       v.A3 = x.faults > 0 ? x.downHrs / x.faults : "";
       v.C1 = ok && s.kw * (s.hrs || 24) > 0 ? (x.kwh + x.nsKwh) / (s.kw * (s.hrs || 24) * act) : "";
+      // time utilisation per gun: plugged-in hours ÷ (connectors × operating hours × days open); system sales only (non-system sales carry no duration)
+      x.durHrs = b ? b.durMin / 60 : 0; x.avgKw = x.durHrs > 0 ? b.durKwh / x.durHrs : "";
+      x.tu = ok && s.connectors * (s.hrs || 24) > 0 && x.durHrs > 0 ? x.durHrs / (s.connectors * (s.hrs || 24) * act) : "";
       x.targetUsd = targetUsd(id, start, effTo);
       v.C2 = ok && x.targetUsd > 0 ? x.revUsd / x.targetUsd : "";
       v.C3 = ok && s.chargers > 0 ? (x.sessions + x.nsSessions) / (s.chargers * act) : "";
@@ -4255,14 +4260,29 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     S.kcharts = S.kcharts || {};
     try { Chart.defaults.datasets.bar.maxBarThickness = 34; } catch (e) {}
     var mk = function (id, cfg) { if (S.kcharts[id]) S.kcharts[id].destroy(); var el = $(id); if (!el) return; S.kcharts[id] = new Chart(el, cfg); };
+    // value call-outs at the end of each horizontal bar; fmt(value, datasetIndex) returns the text ("" to skip)
+    var vals = function (cfg, fmt) {
+      var css = getComputedStyle(document.documentElement), INK = css.getPropertyValue("--ink").trim() || "#10262b";
+      cfg.plugins = (cfg.plugins || []).concat([{ id: "barVals", afterDatasetsDraw: function (ch) {
+        var ctx = ch.ctx; ctx.save(); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = INK;
+        ch.data.datasets.forEach(function (ds, di) {
+          var meta = ch.getDatasetMeta(di); if (meta.hidden) return;
+          var h = meta.data[0] ? meta.data[0].height || 10 : 10; ctx.font = (h < 11 ? "10px" : "600 11px") + " Arial, sans-serif";
+          meta.data.forEach(function (el, i) { var v = ds.data[i]; if (v === null || v === undefined || v === "") return; var t = fmt(v, di); if (t) ctx.fillText(t, el.x + 4, el.y); });
+        });
+        ctx.restore();
+      } }]);
+      cfg.options.layout = { padding: { right: 44 } };
+      return cfg;
+    };
     var legend = { position: "bottom", labels: { boxWidth: 12 } };
     var nameOf = function (x) { return x.id + " " + x.name; };
     var setH = function (id, n) { var b = $(id) && $(id).parentElement; if (b) b.style.height = Math.max(220, 60 + n * 20) + "px"; };
     // 1. overall score by station
     var sc = K.rows.filter(function (x) { return !kNum(x.overall); }).sort(function (a, b) { return b.overall - a.overall; });
     setH("kc1", sc.length);
-    mk("kc1", { type: "bar", data: { labels: sc.map(nameOf), datasets: [{ label: "Overall score", data: sc.map(function (x) { return +x.overall.toFixed(1); }), backgroundColor: sc.map(function (x) { return BAND[x.band]; }) }] },
-      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { min: 0, max: 100 } } } });
+    mk("kc1", vals({ type: "bar", data: { labels: sc.map(nameOf), datasets: [{ label: "Overall score", data: sc.map(function (x) { return +x.overall.toFixed(1); }), backgroundColor: sc.map(function (x) { return BAND[x.band]; }) }] },
+      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { min: 0, max: 100 } } } }, function (v) { return v.toFixed(1); }));
     // 2. stations per KPI by RAG
     var D = K.defs.filter(function (d) { return d.scored; });
     var cnt = function (code) { return D.map(function (d) { return K.rows.filter(function (x) { return x.rag[d.id] === code; }).length; }); };
@@ -4283,24 +4303,30 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     // 4. energy utilisation by station (C1)
     var c1d = K.defs.filter(function (d) { return d.id === "C1"; })[0];
     var eu = K.rows.filter(function (x) { return !kNum(x.v.C1); }).sort(function (a, b) { return b.v.C1 - a.v.C1; });
-    setH("kc4", eu.length);
-    mk("kc4", { type: "bar", data: { labels: eu.map(nameOf), datasets: [{ label: c1d ? c1d.name : "Energy utilisation", data: eu.map(function (x) { return +(x.v.C1 * 100).toFixed(1); }), backgroundColor: eu.map(function (x) { return BAND[x.rag.C1 || "N"]; }) }] },
-      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.parsed.x + "%"; } } } }, scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return v + "%"; } } } } } });
+    setH("kc4", eu.length * 1.6);
+    var TU = "rgba(70,110,170,.75)";
+    mk("kc4", vals({ type: "bar", data: { labels: eu.map(nameOf), datasets: [
+        { label: "Energy (C1)", data: eu.map(function (x) { return +(x.v.C1 * 100).toFixed(1); }), backgroundColor: eu.map(function (x) { return BAND[x.rag.C1 || "N"]; }) },
+        { label: "Time per gun", data: eu.map(function (x) { return kNum(x.tu) ? null : +(x.tu * 100).toFixed(1); }), backgroundColor: TU }] },
+      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { labels: { generateLabels: function () { return [{ text: "Energy delivered ÷ capacity (C1, RAG colour)", fillStyle: "rgba(120,120,120,.8)", strokeStyle: "transparent" }, { text: "Time plugged in per gun", fillStyle: TU, strokeStyle: "transparent" }]; } } },
+        tooltip: { callbacks: { label: function (c) { return c.datasetIndex ? c.parsed.x + "% of gun-hours plugged in" : c.parsed.x + "% of rated energy"; },
+          afterBody: function (it) { var x = eu[it[0].dataIndex], st = S.cfg.stById[x.id] || {}; return x.durHrs > 0 ? [n0(x.durHrs) + " h plugged in on " + n0(st.connectors) + " guns", "Average power while plugged in: " + n0(x.avgKw) + " kW"] : ["No charging duration in the imported sales"]; } } } },
+        scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return v + "%"; } } } } } }, function (v) { return v.toFixed(1) + "%"; }));
     // 9. appearance score from the latest audit up to the period (sub-score of the audit, info only)
     var ap = K.rows.map(function (x) { return { x: x, s: x.audit ? appScore(x.audit) : null }; }).filter(function (o) { return o.s; }).sort(function (a, b) { return b.s.pct - a.s.pct; });
     var ck9 = {}; (S.data.checklist || []).forEach(function (it) { ck9[it.no] = enOf(it.text); });
     setH("kc9", Math.max(ap.length, 3));
-    mk("kc9", { type: "bar", data: { labels: ap.map(function (o) { return nameOf(o.x); }), datasets: [{ label: "Appearance", data: ap.map(function (o) { return +(o.s.pct * 100).toFixed(1); }), backgroundColor: ap.map(function (o) { return o.s.pct >= 0.9 ? G : o.s.pct >= 0.8 ? A : R; }) }] },
+    mk("kc9", vals({ type: "bar", data: { labels: ap.map(function (o) { return nameOf(o.x); }), datasets: [{ label: "Appearance", data: ap.map(function (o) { return +(o.s.pct * 100).toFixed(1); }), backgroundColor: ap.map(function (o) { return o.s.pct >= 0.9 ? G : o.s.pct >= 0.8 ? A : R; }) }] },
       options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.parsed.x + "% appearance"; }, afterLabel: function (c) { var o = ap[c.dataIndex], a = o.x.audit, bad = o.s.nc.concat(o.s.pc);
         return ["Audit " + a.id + " · " + fDate(a.date) + (o.x.auditCarried ? " (carried from an earlier quarter)" : ""), o.s.n + " items scored"].concat(bad.length ? ["Not fully compliant:"].concat(bad.map(function (n) { return "#" + n + " " + String(ck9[n] || "").slice(0, 60); })) : ["All appearance items compliant"]); } } } },
-        scales: { x: { min: 0, max: 100, ticks: { callback: function (v) { return v + "%"; } } } } } });
+        scales: { x: { min: 0, max: 100, ticks: { callback: function (v) { return v + "%"; } } } } } }, function (v) { return v.toFixed(1) + "%"; }));
     // 10. revenue per installed kW per month — asset productivity, fair across small and large sites
     var pEnd = !K.complete && K.last && K.last < P.to ? K.last : P.to, pm = (daysBetween(P.from, pEnd) + 1) / 30.4, rk = K.rows.filter(function (x) { var st = S.cfg.stById[x.id] || {}; return +st.kw > 0 && x.revUsd > 0; }).map(function (x) { var kw = +S.cfg.stById[x.id].kw; return { x: x, kw: kw, v: x.revUsd / kw / pm }; }).sort(function (a, b) { return b.v - a.v; });
     var rkAvg = rk.length ? sum(rk, function (o) { return o.x.revUsd; }) / sum(rk, function (o) { return o.kw; }) / pm : 0;
     setH("kc10", Math.max(rk.length, 3));
-    mk("kc10", { type: "bar", data: { labels: rk.map(function (o) { return nameOf(o.x); }), datasets: [{ label: "USD per kW per month", data: rk.map(function (o) { return Math.round(o.v * 10) / 10; }), backgroundColor: rk.map(function (o) { return o.v >= rkAvg ? ACC : "rgba(150,150,150,.6)"; }) }] },
+    mk("kc10", vals({ type: "bar", data: { labels: rk.map(function (o) { return nameOf(o.x); }), datasets: [{ label: "USD per kW per month", data: rk.map(function (o) { return Math.round(o.v * 10) / 10; }), backgroundColor: rk.map(function (o) { return o.v >= rkAvg ? ACC : "rgba(150,150,150,.6)"; }) }] },
       options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var o = rk[c.dataIndex]; return "$" + n0(c.parsed.x) + " per kW per month (" + n0(o.kw) + " kW installed, $" + n0(o.x.revUsd) + " revenue)"; }, afterLabel: function () { return "Network average: $" + n0(rkAvg) + " per kW per month"; } } } },
-        scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return "$" + n0(v); } } } } } });
+        scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return "$" + n0(v); } } } } } }, function (v) { return "$" + n0(v); }));
     // 5-8. trends for the selected stations
     var set = {}; K.rows.forEach(function (x) { set[x.id] = 1; });
     var endM = P.to.slice(0, 7), last = (S.data.salesRange || {}).last || "";
@@ -4339,7 +4365,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function kpiChartsHtml() {
     var box = function (id, title, h) { return '<div class="panel" data-kpart="' + id + '"><h3>' + title + '</h3><div class="chart-box"' + (h ? ' style="height:' + h + 'px"' : "") + '><canvas id="' + id + '"></canvas></div></div>'; };
     return '<div class="group-label" style="margin-top:16px"><i class="ti ti-chart-histogram"></i>Selected period — by station</div>' +
-      '<div class="kc-grid">' + box("kc1", "Overall KPI score by station (sorted)") + box("kc2", "Where the stations stand — stations per KPI by RAG") + box("kc3", "Revenue vs target by station (USD, sorted)") + box("kc10", "Revenue per installed kW by station (USD per kW per month, sorted)") + box("kc4", "Energy utilisation by station (C1, sorted)") + box("kc9", "Station appearance by station — latest audit (sorted)") + "</div>" +
+      '<div class="kc-grid">' + box("kc1", "Overall KPI score by station (sorted)") + box("kc2", "Where the stations stand — stations per KPI by RAG") + box("kc3", "Revenue vs target by station (USD, sorted)") + box("kc10", "Revenue per installed kW by station (USD per kW per month, sorted)") + box("kc4", "Utilisation by station — energy (C1) and time per gun (sorted by energy)") + box("kc9", "Station appearance by station — latest audit (sorted)") + "</div>" +
       '<div class="group-label" style="margin-top:16px"><i class="ti ti-chart-line"></i>Trends — selected stations</div>' +
       '<div class="kc-grid">' + box("kc5", "Revenue by month (USD) — last 12 months") + box("kc6", "Energy delivered by month (kWh) — last 12 months") + box("kc7", "Gross margin % and energy loss % by month") + box("kc8", "Revenue by quarter (USD) — selected year") + "</div>" +
       '<p class="small muted" id="kcNote" style="margin:6px 0 0"></p>';
