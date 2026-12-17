@@ -4268,7 +4268,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var cnt = function (code) { return D.map(function (d) { return K.rows.filter(function (x) { return x.rag[d.id] === code; }).length; }); };
     setH("kc2", D.length);
     mk("kc2", { type: "bar", data: { labels: D.map(function (d) { return d.id + " " + d.name; }), datasets: [{ label: "Green", data: cnt("G"), backgroundColor: G }, { label: "Amber", data: cnt("A"), backgroundColor: A }, { label: "Red", data: cnt("R"), backgroundColor: R }] },
-      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: legend }, scales: { x: { stacked: true, ticks: { precision: 0 } }, y: { stacked: true } } } });
+      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: legend, tooltip: { callbacks: { footer: function () { return "Click to list the stations"; } } } }, scales: { x: { stacked: true, ticks: { precision: 0 } }, y: { stacked: true } },
+        onHover: function (e, el) { e.native.target.style.cursor = el.length ? "pointer" : "default"; },
+        onClick: function (e, el) { if (!el.length) return; var d = D[el[0].index], code = ["G", "A", "R"][el[0].datasetIndex]; KS.ragPick = { id: d.id, code: code }; drawRagPick(K); } } });
+    drawRagPick(K);
     // 3. revenue vs target by station (USD)
     var P = K.P, nMonths = monthsBetween(P.from, P.to).length, pDays = daysBetween(P.from, P.to) + 1;
     var rv = K.rows.filter(function (x) { return x.revUsd > 0 || x.targetUsd > 0; }).sort(function (a, b) { return b.revUsd - a.revUsd; });
@@ -4283,6 +4286,21 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     setH("kc4", eu.length);
     mk("kc4", { type: "bar", data: { labels: eu.map(nameOf), datasets: [{ label: c1d ? c1d.name : "Energy utilisation", data: eu.map(function (x) { return +(x.v.C1 * 100).toFixed(1); }), backgroundColor: eu.map(function (x) { return BAND[x.rag.C1 || "N"]; }) }] },
       options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.parsed.x + "%"; } } } }, scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return v + "%"; } } } } } });
+    // 9. appearance score from the latest audit up to the period (sub-score of the audit, info only)
+    var ap = K.rows.map(function (x) { return { x: x, s: x.audit ? appScore(x.audit) : null }; }).filter(function (o) { return o.s; }).sort(function (a, b) { return b.s.pct - a.s.pct; });
+    var ck9 = {}; (S.data.checklist || []).forEach(function (it) { ck9[it.no] = enOf(it.text); });
+    setH("kc9", Math.max(ap.length, 3));
+    mk("kc9", { type: "bar", data: { labels: ap.map(function (o) { return nameOf(o.x); }), datasets: [{ label: "Appearance", data: ap.map(function (o) { return +(o.s.pct * 100).toFixed(1); }), backgroundColor: ap.map(function (o) { return o.s.pct >= 0.9 ? G : o.s.pct >= 0.8 ? A : R; }) }] },
+      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.parsed.x + "% appearance"; }, afterLabel: function (c) { var o = ap[c.dataIndex], a = o.x.audit, bad = o.s.nc.concat(o.s.pc);
+        return ["Audit " + a.id + " · " + fDate(a.date) + (o.x.auditCarried ? " (carried from an earlier quarter)" : ""), o.s.n + " items scored"].concat(bad.length ? ["Not fully compliant:"].concat(bad.map(function (n) { return "#" + n + " " + String(ck9[n] || "").slice(0, 60); })) : ["All appearance items compliant"]); } } } },
+        scales: { x: { min: 0, max: 100, ticks: { callback: function (v) { return v + "%"; } } } } } });
+    // 10. revenue per installed kW per month — asset productivity, fair across small and large sites
+    var pEnd = !K.complete && K.last && K.last < P.to ? K.last : P.to, pm = (daysBetween(P.from, pEnd) + 1) / 30.4, rk = K.rows.filter(function (x) { var st = S.cfg.stById[x.id] || {}; return +st.kw > 0 && x.revUsd > 0; }).map(function (x) { var kw = +S.cfg.stById[x.id].kw; return { x: x, kw: kw, v: x.revUsd / kw / pm }; }).sort(function (a, b) { return b.v - a.v; });
+    var rkAvg = rk.length ? sum(rk, function (o) { return o.x.revUsd; }) / sum(rk, function (o) { return o.kw; }) / pm : 0;
+    setH("kc10", Math.max(rk.length, 3));
+    mk("kc10", { type: "bar", data: { labels: rk.map(function (o) { return nameOf(o.x); }), datasets: [{ label: "USD per kW per month", data: rk.map(function (o) { return Math.round(o.v * 10) / 10; }), backgroundColor: rk.map(function (o) { return o.v >= rkAvg ? ACC : "rgba(150,150,150,.6)"; }) }] },
+      options: { indexAxis: "y", maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { var o = rk[c.dataIndex]; return "$" + n0(c.parsed.x) + " per kW per month (" + n0(o.kw) + " kW installed, $" + n0(o.x.revUsd) + " revenue)"; }, afterLabel: function () { return "Network average: $" + n0(rkAvg) + " per kW per month"; } } } },
+        scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return "$" + n0(v); } } } } } });
     // 5-8. trends for the selected stations
     var set = {}; K.rows.forEach(function (x) { set[x.id] = 1; });
     var endM = P.to.slice(0, 7), last = (S.data.salesRange || {}).last || "";
@@ -4306,10 +4324,22 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     mk("kc8", { type: "bar", data: { labels: ["Q1 " + yr, "Q2 " + yr, "Q3 " + yr, "Q4 " + yr], datasets: [{ label: "Revenue (USD)", data: qs, backgroundColor: ACC }] }, options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
     var note = $("kcNote"); if (note) note.textContent = "Trend charts use the selected stations. Revenue and electricity in USD at " + n0(S.cfg.khrUsd) + " KHR per USD; gross margin = (revenue − electricity) ÷ revenue; energy loss = 1 − kWh delivered ÷ kWh billed, for stations with a full set of bills. Months after " + (last ? fDate(last) : "the last sales date") + " have no data yet.";
   }
+  // "Where the stations stand": list the stations behind the clicked bar (KPI × Green/Amber/Red)
+  function drawRagPick(K) {
+    var cv = $("kc2"); if (!cv) return; var panel = cv.closest(".panel"), box = panel.querySelector(".rag-pick");
+    if (!box) { box = document.createElement("div"); box.className = "rag-pick noprint"; panel.appendChild(box); }
+    var pk = KS.ragPick, d = pk && K.defs.filter(function (x) { return x.id === pk.id; })[0];
+    if (!pk || !d) { box.innerHTML = '<p class="small muted" style="margin:8px 0 0">Click a coloured bar to see which stations are in it.</p>'; return; }
+    var L = K.rows.filter(function (x) { return x.rag[d.id] === pk.code; }).sort(function (a, b) { var va = +a.v[d.id], vb = +b.v[d.id]; return d.dir === "lower" ? vb - va : va - vb; });
+    var col = { G: "var(--ok)", A: "var(--warn)", R: "var(--crit)" }[pk.code];
+    box.innerHTML = '<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="section-title" style="margin:0 0 6px"><b style="color:' + col + '">' + BAND_TXT[pk.code] + " · " + esc(d.id + " " + d.name) + " · " + L.length + " station" + (L.length === 1 ? "" : "s") + '</b><button class="btn ghost small" type="button" data-ragclr>Close</button></div>' +
+      (L.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">' + L.map(function (x) { return '<span class="chip" style="border-color:' + col + '" title="' + esc(x.name) + '">' + esc(x.id + " " + x.name) + " · <b>" + esc(kFmt(d, x.v[d.id])) + "</b></span>"; }).join("") + "</div>" : '<p class="small muted" style="margin:0">None.</p>') + "</div>";
+    box.querySelector("[data-ragclr]").onclick = function () { KS.ragPick = null; drawRagPick(K); };
+  }
   function kpiChartsHtml() {
     var box = function (id, title, h) { return '<div class="panel" data-kpart="' + id + '"><h3>' + title + '</h3><div class="chart-box"' + (h ? ' style="height:' + h + 'px"' : "") + '><canvas id="' + id + '"></canvas></div></div>'; };
     return '<div class="group-label" style="margin-top:16px"><i class="ti ti-chart-histogram"></i>Selected period — by station</div>' +
-      '<div class="kc-grid">' + box("kc1", "Overall KPI score by station (sorted)") + box("kc2", "Where the stations stand — stations per KPI by RAG") + box("kc3", "Revenue vs target by station (USD, sorted)") + box("kc4", "Energy utilisation by station (C1, sorted)") + "</div>" +
+      '<div class="kc-grid">' + box("kc1", "Overall KPI score by station (sorted)") + box("kc2", "Where the stations stand — stations per KPI by RAG") + box("kc3", "Revenue vs target by station (USD, sorted)") + box("kc10", "Revenue per installed kW by station (USD per kW per month, sorted)") + box("kc4", "Energy utilisation by station (C1, sorted)") + box("kc9", "Station appearance by station — latest audit (sorted)") + "</div>" +
       '<div class="group-label" style="margin-top:16px"><i class="ti ti-chart-line"></i>Trends — selected stations</div>' +
       '<div class="kc-grid">' + box("kc5", "Revenue by month (USD) — last 12 months") + box("kc6", "Energy delivered by month (kWh) — last 12 months") + box("kc7", "Gross margin % and energy loss % by month") + box("kc8", "Revenue by quarter (USD) — selected year") + "</div>" +
       '<p class="small muted" id="kcNote" style="margin:6px 0 0"></p>';
@@ -4342,7 +4372,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var img = function (id) { var cv = $(id); if (!cv || !cv.width) return ""; try { var t = document.createElement("canvas"); t.width = cv.width; t.height = cv.height; var c = t.getContext("2d"); c.fillStyle = "#fff"; c.fillRect(0, 0, t.width, t.height); c.drawImage(cv, 0, 0); return '<img src="' + t.toDataURL("image/png") + '" style="width:100%">'; } catch (e) { return ""; } };
     var tiles = function (key, id) { if (!kpShown(key)) return ""; var lbl = document.querySelector('#v-kpi [data-kpart="' + key + '"] .group-label'); return '<section class="pd-blk"><div class="group-label">' + esc(kpText(lbl)) + '</div><div class="kpis pd-kpis">' + $(id).innerHTML + "</div></section>"; };
     var title = function (key) { var p = document.querySelector('#v-kpi [data-kpart="' + key + '"]'); var h = p && p.querySelector("h3, summary"); return h ? esc(kpText(h)) : ""; };
-    var chartPanels = ["exp", "loss", "kc1", "kc2", "kc3", "kc4", "kc5", "kc6", "kc7", "kc8"].filter(kpShown).map(function (k) {
+    var chartPanels = ["exp", "loss", "kc1", "kc2", "kc3", "kc10", "kc4", "kc9", "kc5", "kc6", "kc7", "kc8"].filter(kpShown).map(function (k) {
       var body = k === "loss" ? $("kcLoss").innerHTML : img(k === "exp" ? "kcExp" : k) + (k === "exp" && $("kcExpNote").textContent ? '<p class="small">' + esc($("kcExpNote").textContent) + "</p>" : "");
       return '<div class="pd-panel"><h3>' + title(k) + "</h3>" + body + "</div>";
     });
@@ -5787,7 +5817,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     sc.add(["Network", "All stations", "", ""].concat(D.map(function () { return ""; })).concat(areas.map(function () { return ""; })).concat(["", "", K.net.revUsd, K.net.elecUsd, K.net.opexUsd, nz(K.net.margin)]), { bold: true, fill: sc.SOFT });
     sc.done();
     // charts sheet: pictures of the on-screen KPI charts
-    var cv = ["kcExp", "kc1", "kc2", "kc3", "kc4", "kc5", "kc6", "kc7", "kc8"].filter(function (id) { return kpShown(id === "kcExp" ? "exp" : id); }).map(function (id) { return $(id); }).filter(function (c) { return c && c.width; });
+    var cv = ["kcExp", "kc1", "kc2", "kc3", "kc10", "kc4", "kc9", "kc5", "kc6", "kc7", "kc8"].filter(function (id) { return kpShown(id === "kcExp" ? "exp" : id); }).map(function (id) { return $(id); }).filter(function (c) { return c && c.width; });
     if (cv.length) {
       var cs = X.wb.addWorksheet("Charts", { views: [{ showGridLines: false }] }), CW = 12.5, NC = 12, Wc = []; for (var ci = 0; ci < NC; ci++) { Wc.push(CW); cs.getColumn(ci + 1).width = CW; }
       var rr = X.drawBand(cs, Wc, NC, { title: "STATION KPI — CHARTS", docKey: "Station KPI", info: info }), rowMax = 0;
