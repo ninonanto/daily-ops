@@ -251,7 +251,7 @@ html:has(body.printing-dash), body.printing-dash, body.printing-dash #printArea 
 .xtbl input { width: 100%; min-width: 0; padding: 4px 6px; } .xtbl .xnum { width: 96px; text-align: right; } .xtbl .xunit { width: 64px; } .xtbl .xdesc { min-width: 220px; } .xtbl tr.xbad td { background: rgba(220,38,38,.07); }
 tr.sec td { background: var(--rep-soft, #FDE9D9); } tr.total.gt td { border-top: 2px solid var(--ink); font-size: 1.03em; }
 .bctbl td.bc, .bctbl th.c { text-align: center; width: 70px; } .bctbl td.ok { color: var(--ok); font-weight: 700; } .bctbl td.bad { background: rgba(220,38,38,.09); color: var(--crit); font-weight: 700; }
-.bctbl td.wait { color: #b7791f; } .bctbl td.ex, .bctbl td.no { color: var(--muted, #888); } .bcb { white-space: nowrap; border: 1px solid var(--crit); color: var(--crit); background: #fff; border-radius: 10px; padding: 1px 8px; font-weight: 700; cursor: pointer; }
+.bctbl td.wait { color: #b7791f; } .bcb.bcv { border-color: var(--muted, #888); color: var(--muted, #666); font-weight: 600; margin-left: 3px; padding: 1px 6px; } .bctbl td.ex .bcb.bcv { margin-left: 0; } .bctbl td.ex, .bctbl td.no { color: var(--muted, #888); } .bcb { white-space: nowrap; border: 1px solid var(--crit); color: var(--crit); background: #fff; border-radius: 10px; padding: 1px 8px; font-weight: 700; cursor: pointer; }
 .xsum { margin: 12px 0 0 auto; min-width: 300px; border-collapse: collapse; } .xsum td { padding: 3px 8px; } .xsum tr.g td { font-weight: 700; border-top: 1.5px solid var(--text, #222); font-size: 1.05em; }
 .iv-items tr.iv-sec td { background: #eef6f6; padding-top: 6px; } .iv-items tr.iv-sub td { font-weight: 700; border-top: 1px solid #9bb; }
 .multi { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--card); }
@@ -573,6 +573,21 @@ body.printing #printArea { display: block; padding: 0 8mm; }
   </form>
 </dialog>
 
+<dialog id="dlgWaive">
+  <form method="dialog" id="formWaive" novalidate>
+    <div class="dlg-head"><h2>Void missing electricity bill</h2><button class="btn ghost small" type="button" id="wvClose">Close</button></div>
+    <div class="dlg-body">
+      <p class="small" id="wvWhat" style="margin-top:0"></p>
+      <p class="small muted" style="margin-top:0">Use this when no bill will come for this month — for example a station that started near the end of the month and whose energy is on the next month's bill. The month stops counting as missing. You can undo it later from the checklist.</p>
+      <div class="form" style="grid-template-columns:1fr">
+        <label class="f"><span>Reason</span><select id="wvWhy"><option>Covered by the next month's bill</option><option>Station not yet operating / test sessions only</option><option>Bill paid by the site owner</option><option value="Other">Other…</option></select></label>
+        <label class="f" id="wvNoteW"><span>Details (optional; required for “Other”)</span><input id="wvNote" maxlength="250" placeholder="e.g. opened 28-Nov, first bill B-0123 covers 28-Nov to 31-Dec"></label>
+      </div>
+      <p class="err-box" id="wvErr"></p>
+    </div>
+    <div class="dlg-foot"><span></span><button class="btn" type="submit">Void</button></div>
+  </form>
+</dialog>
 <!-- password recovery -->
 <dialog id="dlgForgot">
   <form method="dialog" id="formForgot" novalidate>
@@ -753,7 +768,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     return { code: d[key], lines: l, text: l.join("\n") };
   }
   function buildCfg(d) {
-    var c = { thr: {}, compCats: [], partnerTypes: [], partnerHrs: 168, faultCats: [], faultCfg: {}, channels: [], custTypes: [], incTypes: [], sev: [], general: {}, auditDoc: {}, auditSign: [], reportDoc: {}, invFrom: {}, dailySign: [], invTypes: {}, invStart: {},
+    var c = { billWaived: {}, thr: {}, compCats: [], partnerTypes: [], partnerHrs: 168, faultCats: [], faultCfg: {}, channels: [], custTypes: [], incTypes: [], sev: [], general: {}, auditDoc: {}, auditSign: [], reportDoc: {}, invFrom: {}, dailySign: [], invTypes: {}, invStart: {},
       expCats: [], docTypes: [], pay: { hours: 234, ot: 1, hol: 5 }, capStatus: [], capRisk: { High: 7, Medium: 14, Low: 30 }, kpiArea: {}, kpiBand: { green: 85, amber: 70 }, kpiPoints: { G: 100, A: 60, R: 0 } };
     d.settings.forEach(function (r) {
       var g = r[0], it = r[1];
@@ -767,6 +782,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       else if (g === "IncidentType") c.incTypes.push(it);
       else if (g === "IncidentSeverity") c.sev.push({ name: it, reportHrs: +r[2] || 24, closeDays: +r[3] || 30, note: r[5] });
       else if (g === "General") c.general[it] = r[2];
+      else if (g === "BillWaived") c.billWaived[String(it).trim().replace(" ", "|")] = { reason: String(r[2] || ""), by: String(r[3] || ""), on: r[4] ? String(r[4]).slice(0, 10) : "" };
       else if (g === "ExpenseCategory") c.expCats.push(it);
       else if (g === "StationDocType") c.docTypes.push(it);
       else if (g === "Payroll" && r[2] !== "" && !isNaN(+r[2])) { var pk = it.toLowerCase(), pv = +r[2];
@@ -1660,25 +1676,29 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var due = addDays(monthEnd(mo + "-01"), C.grace);
     if (bills.length) return { s: "ok", bills: bills, kwh: kwh };
     if (!(kwh > 0)) return { s: "none", kwh: 0 };
+    var w = (S.cfg.billWaived || {})[sid + "|" + mo]; if (w) return { s: "waived", kwh: kwh, w: w };
     if (C.isEx(sid)) return { s: "exempt", kwh: kwh };
     if (C.from && mo < C.from) return { s: "before", kwh: kwh };
     return { s: td > due ? "missing" : "waiting", kwh: kwh, due: due };
   }
-  function billGaps() {
+  function billWin() { var cur = today().slice(0, 7), months = []; for (var i = 6; i >= 1; i--) months.push(monthAdd(cur + "-01", -i).slice(0, 7)); return months; }
+  // all = true: every missing month on record; otherwise only the 6 months shown in the Bill checklist (the ones that count in the alerts)
+  function billGaps(all) {
     if (!S.data.salesMonths || !S.data.bills) return [];
-    var seen = {}, out = [];
-    S.data.salesMonths.forEach(function (m) { var k = m[1] + "|" + m[0]; if (seen[k]) return; seen[k] = 1; var x = billState(m[1], m[0]); if (x.s === "missing") out.push({ sid: m[1], mo: m[0], kwh: x.kwh }); });
+    var seen = {}, out = [], win = billWin();
+    S.data.salesMonths.forEach(function (m) { var k = m[1] + "|" + m[0]; if (seen[k]) return; seen[k] = 1; if (!all && win.indexOf(m[0]) < 0) return; var x = billState(m[1], m[0]); if (x.s === "missing") out.push({ sid: m[1], mo: m[0], kwh: x.kwh }); });
     return out;
   }
   function drawBillChk() {
     var box = $("billChk"); if (!box) return;
-    var cur = today().slice(0, 7), months = []; for (var i = 6; i >= 1; i--) months.push(monthAdd(cur + "-01", -i).slice(0, 7));
+    var months = billWin();
     var ids = S.data.stations.map(function (s) { return s.id; }).filter(function (id) { return months.some(function (mo) { return billState(id, mo).s !== "none"; }); });
-    var gaps = billGaps(), edit = canEdit("inputs"), C = billCfg();
+    var gaps = billGaps(), older = billGaps(true).filter(function (g) { return months.indexOf(g.mo) < 0; }), edit = canEdit("inputs"), adm = can("admin"), C = billCfg();
     var cell = function (sid, mo) {
       var x = billState(sid, mo), t = x.kwh ? n0(x.kwh) + " kWh sold" : "no sales";
       if (x.s === "ok") return '<td class="bc ok" title="' + esc(x.bills.map(function (b) { return b.id + (b.invoice ? " · " + b.invoice : "") + " · " + n0(b.kwh) + " kWh billed"; }).join("\n") + " — " + t) + '">✓' + (x.bills.length > 1 ? "<sup>" + x.bills.length + "</sup>" : "") + "</td>";
-      if (x.s === "missing") return '<td class="bc bad" title="No bill — ' + t + '">' + (edit ? '<button type="button" class="bcb" data-billnew="' + esc(sid + "|" + mo) + '">✗ add</button>' : "✗") + "</td>";
+      if (x.s === "missing") return '<td class="bc bad" title="No bill — ' + t + '">' + (edit ? '<button type="button" class="bcb" data-billnew="' + esc(sid + "|" + mo) + '">✗ add</button>' : "✗") + (adm ? '<button type="button" class="bcb bcv" data-billwaive="' + esc(sid + "|" + mo) + '" title="No bill needed for this month (Admin)">void</button>' : "") + "</td>";
+      if (x.s === "waived") return '<td class="bc ex" title="' + esc("Voided — no bill needed: " + x.w.reason + (x.w.by ? " (" + x.w.by + (x.w.on ? ", " + fDate(x.w.on) : "") + ")" : "") + " — " + t) + '">' + (adm ? '<button type="button" class="bcb bcv" data-billunwaive="' + esc(sid + "|" + mo) + '">void</button>' : "void") + "</td>";
       if (x.s === "waiting") return '<td class="bc wait" title="Bill expected by ' + fDate(x.due) + " — " + t + '">…</td>';
       if (x.s === "exempt") return '<td class="bc ex" title="Exempt — ' + t + '">ex</td>';
       if (x.s === "before") return '<td class="bc ex" title="Before Bill check from — ' + t + '">·</td>';
@@ -1686,11 +1706,34 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     };
     box.innerHTML = '<details class="fold panel" id="foldChk" style="margin-bottom:12px"' + (foldOpen("foldChk") ? " open" : "") + '><summary class="section-title" style="margin:0 0 6px"><h3>Bill checklist — last 6 months</h3>' +
       '<span class="small ' + (gaps.length ? "" : "muted") + '" style="margin-left:auto">' + (gaps.length ? '<b style="color:var(--crit)">' + gaps.length + " missing</b>" : "Nothing missing") + "</span></summary>" +
-      '<p class="small muted" style="margin:0 0 8px">A station with sales in a month needs a bill for that month. ✓ bill entered (small number = more than one) · <span style="color:var(--crit)">✗</span> sales but no bill, ' + C.grace + ' days into the next month · … still waiting for the bill · ex exempt · — no sales. Hover a cell for details.</p>' +
+      '<p class="small muted" style="margin:0 0 8px">A station with sales in a month needs a bill for that month. ✓ bill entered (small number = more than one) · <span style="color:var(--crit)">✗</span> sales but no bill, ' + C.grace + ' days into the next month · … still waiting for the bill · ex exempt · void no bill needed (set by an Admin, e.g. a station that opened near month end and is covered by the next bill) · — no sales. Hover a cell for details. The missing count and the alerts cover these 6 months only.</p>' +
       '<div class="tbl-wrap"><table class="nosort bctbl"><thead><tr><th>Station</th>' + months.map(function (mo) { return '<th class="c">' + MON[+mo.slice(5) - 1] + " " + mo.slice(2, 4) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       ids.map(function (id) { return "<tr><td>" + esc(id + " · " + ((S.cfg.stById[id] || {}).short || "")) + "</td>" + months.map(function (mo) { return cell(id, mo); }).join("") + "</tr>"; }).join("") + "</tbody></table></div>" +
-      (gaps.some(function (g) { return months.indexOf(g.mo) < 0; }) ? '<p class="small" style="margin:6px 0 0;color:var(--crit)">Also missing before ' + MON[+months[0].slice(5) - 1] + " " + months[0].slice(0, 4) + ": " + gaps.filter(function (g) { return months.indexOf(g.mo) < 0; }).map(function (g) { return esc(g.sid + " " + g.mo); }).join(", ") + ".</p>" : "") + "</details>";
+      (older.length ? '<p class="small muted" style="margin:6px 0 0">Older months without a bill (before ' + MON[+months[0].slice(5) - 1] + " " + months[0].slice(0, 4) + ", not counted in the alerts): " + older.map(function (g) { return esc(g.sid + " " + g.mo); }).join(", ") + ".</p>" : "") + "</details>";
+    box.querySelectorAll("[data-billwaive]").forEach(function (b) { b.onclick = function () { openWaive(b.getAttribute("data-billwaive")); }; });
+    box.querySelectorAll("[data-billunwaive]").forEach(function (b) { b.onclick = function () {
+      var p = b.getAttribute("data-billunwaive").split("|"), w = (S.cfg.billWaived || {})[p.join("|")] || {};
+      if (!confirm("Undo the void for " + p[0] + " " + stName(p[0]) + " — " + p[1] + "?\nReason given: " + (w.reason || "—") + "\n\nThe month will count as missing again until a bill is entered.")) return;
+      sendWaive({ station: p[0], month: p[1], undo: true });
+    }; });
     box.querySelectorAll("[data-billnew]").forEach(function (b) { b.onclick = function () { var p = b.getAttribute("data-billnew").split("|"); openRecord("bills"); var F = $("formRec").elements; if (F.station) F.station.value = p[0]; if (F.month) F.month.value = p[1]; if (F.station) F.station.dispatchEvent(new Event("change")); }; });
+  }
+  // Admin: void a missing electricity bill (no bill needed for that station-month)
+  function openWaive(key) {
+    var p = key.split("|"), x = billState(p[0], p[1]);
+    $("wvWhat").textContent = p[0] + " " + stName(p[0]) + " · " + MON[+p[1].slice(5) - 1] + " " + p[1].slice(0, 4) + " · " + n0(x.kwh) + " kWh sold, no bill entered";
+    $("wvWhy").value = "Covered by the next month's bill"; $("wvNote").value = ""; $("wvErr").textContent = ""; $("formWaive").dataset.key = key;
+    $("dlgWaive").showModal();
+  }
+  function sendWaive(body) {
+    setSync("busy", "Saving…");
+    return api(Object.assign({ action: "billWaive" }, body)).then(function (j) {
+      var k = body.station + "|" + body.month; S.cfg.billWaived = S.cfg.billWaived || {};
+      if (j.undo) delete S.cfg.billWaived[k]; else S.cfg.billWaived[k] = j.waived;
+      setSync("ok", "Saved " + timeNow()); updateCounts(); drawBillChk();
+      notice(esc(body.station + " " + body.month) + (j.undo ? ": void removed — counts as missing again." : ": voided, no bill needed."), "ok"); setTimeout(function () { notice(""); }, 5000);
+      return j;
+    }).catch(function (e) { setSync("err", "Failed " + timeNow()); if ($("dlgWaive").open) $("wvErr").textContent = errText(e); else alert(errText(e)); throw e; });
   }
   function updateCounts() {
     if (!S.data) return;
@@ -3542,6 +3585,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var T = { ses: 0, kwh: 0, rev: 0, tgt: 0, ok: 0, cap: 0, down: 0, prevRev: 0, prevSes: 0, prevKwh: 0 };
     rows.forEach(function (r) { ["ses", "kwh", "rev", "tgt", "ok", "cap", "down"].forEach(function (k) { T[k] += +r[k] || 0; }); if (wk) { T.prevRev += r.prevRev || 0; T.prevSes += r.prevSes || 0; T.prevKwh += r.prevKwh || 0; } });
     T.succ = T.ses ? T.ok / T.ses : NaN; T.up = T.cap ? 1 - T.down / T.cap : NaN;
+    T.tgtRev = rows.reduce(function (a, r) { return a + (r.tgt ? r.rev : 0); }, 0);   // only stations that have a target count toward "vs target"
     var staff = [];
     if (can("staff")) {
       var td = today();
@@ -3574,7 +3618,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       var G = scGroupData(ids), P = G.P, T = G.T;
       $("scGrpX").onclick = function () { exportScGroup(G); };
       var chg = function (x, y) { if (!wk || !y) return ""; var d = x / y - 1; return Math.abs(d) < 0.005 ? "" : ' <span class="small" style="color:' + (d > 0 ? "var(--ok)" : "var(--crit)") + '">' + (d > 0 ? "▲" : "▼") + Math.round(Math.abs(d) * 100) + "%</span>"; };
-      var vt = function (r) { return r.tgt ? '<span class="chip ' + (r.rev / r.tgt >= 1 ? "ok" : r.rev / r.tgt >= 0.9 ? "warn" : "bad") + '">' + pct(r.rev / r.tgt, 0) + "</span>" : '<span class="muted">—</span>'; };
+      var vt = function (r) { var rv = r.tgtRev !== undefined ? r.tgtRev : r.rev; return r.tgt ? '<span class="chip ' + (rv / r.tgt >= 1 ? "ok" : rv / r.tgt >= 0.9 ? "warn" : "bad") + '"' + (r.tgtRev !== undefined && r.tgtRev !== r.rev ? ' title="Stations with a target only"' : "") + '>' + pct(rv / r.tgt, 0) + "</span>" : '<span class="muted">—</span>'; };
       var iss = function (r) { var n = (r.openF || 0) + (r.openC || 0) + (r.openI || 0); return n ? '<span class="chip bad" title="faults ' + (r.openF || 0) + " · complaints " + (r.openC || 0) + " · incidents " + (r.openI || 0) + '">' + n + "</span>" : "0"; };
       var period = wk ? fDate(P.from).slice(0, 6) + " – " + fDate(P.to) + " (vs " + fDate(P.pf).slice(0, 6) + " – " + fDate(P.pt).slice(0, 6) + ")" : MON[+P.cols[0].slice(5) - 1] + " " + P.cols[0].slice(0, 4) + " – " + fDate(P.to) + (P.partial ? " (current month so far)" : "");
       var h = '<p class="small muted" style="margin:8px 0">' + esc(period) + " · revenue = system + non-system sales · sales imported up to " + fDate(G.last) + "</p>" +
@@ -3610,7 +3654,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var line = function (r, tot) {
       var v = [tot ? "All" : r.id, tot ? "Total · " + G.rows.length + " stations" : r.name, tot ? "" : r.type, tot ? "" : r.nr, Math.round(r.ses), Math.round(r.kwh), Math.round(r.rev * 100) / 100];
       if (wk) v = v.concat([r.prevRev === null ? "" : Math.round(r.prevRev * 100) / 100, r.prevRev ? r.rev / r.prevRev - 1 : ""]);
-      return v.concat([r.tgt ? Math.round(r.tgt) : "", r.tgt ? r.rev / r.tgt : "", isNaN(r.succ) ? "" : r.succ, isNaN(r.up) ? "" : r.up, tot || !r.audit ? "" : r.audit.date, tot || !r.audit || kNum(r.audit.score) ? "" : r.audit.score, tot ? G.rows.reduce(function (a, x) { return a + (x.openF || 0) + (x.openC || 0) + (x.openI || 0); }, 0) : (r.openF || 0) + (r.openC || 0) + (r.openI || 0), tot ? G.rows.reduce(function (a, x) { return a + x.caps; }, 0) : r.caps]);
+      return v.concat([r.tgt ? Math.round(r.tgt) : "", r.tgt ? (tot ? r.tgtRev : r.rev) / r.tgt : "", isNaN(r.succ) ? "" : r.succ, isNaN(r.up) ? "" : r.up, tot || !r.audit ? "" : r.audit.date, tot || !r.audit || kNum(r.audit.score) ? "" : r.audit.score, tot ? G.rows.reduce(function (a, x) { return a + (x.openF || 0) + (x.openC || 0) + (x.openI || 0); }, 0) : (r.openF || 0) + (r.openC || 0) + (r.openI || 0), tot ? G.rows.reduce(function (a, x) { return a + x.caps; }, 0) : r.caps]);
     };
     G.rows.forEach(function (r) { sh.add(line(r)); });
     sh.add(line(G.T, true), { bold: true, fill: sh.SOFT }); sh.done();
@@ -6131,6 +6175,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   $("formRec").addEventListener("change", refreshDynamic);
   $("paySt").addEventListener("change", payShow);
   $("payClose").addEventListener("click", function () { $("dlgPay").close(); });
+  $("wvClose").addEventListener("click", function () { $("dlgWaive").close(); });
+  $("formWaive").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var p = this.dataset.key.split("|"), why = $("wvWhy").value === "Other" ? $("wvNote").value.trim() : $("wvWhy").value + ($("wvNote").value.trim() ? " — " + $("wvNote").value.trim() : "");
+    if (!why) { $("wvErr").textContent = "Give a reason."; return; }
+    $("wvErr").textContent = "Saving…";
+    sendWaive({ station: p[0], month: p[1], reason: why }).then(function () { $("dlgWaive").close(); }, function () {});
+  });
   $("formPay").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var r = PAYD.rec, st = $("paySt").value;
