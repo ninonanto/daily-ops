@@ -310,6 +310,7 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 .sc-item small { opacity: .7; }
 .sc-seg { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; flex-wrap: wrap; } .sc-seg button { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 3px 9px; font: inherit; font-size: 12px; cursor: pointer; color: inherit; }
 .sc-seg button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.sc-parts { margin: 14px 0 0; gap: 8px; } .sc-parts button { padding: 7px 18px; font-size: 14px; border-radius: 18px; font-weight: 600; }
 .sc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .sc-head h2 { margin: 0 0 4px; } .sc-sub { color: var(--muted); font-size: 13px; }
 .sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; margin-top: 14px; }
@@ -674,12 +675,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   var ROLE_LABEL = { admin: "Admin", ops01: "Ops01", ops02: "Ops02" };
   function roleLabel(r) { return String(r || "").split(/\s*,\s*/).map(function (x) { return ROLE_LABEL[x] || (x.charAt(0).toUpperCase() + x.slice(1)); }).join(" + "); }
   var CAN = { entry: ["admin", "ops01", "ops02"], kpi: ["admin", "ops01"], acct: ["admin", "ops01"], admin: ["admin"] };
-  var AREAS = [["dash", "Dashboard"], ["faults", "Charger faults"], ["complaints", "Complaints"], ["incidents", "Incidents"], ["nonsys", "Non-system sales"], ["kpi", "Station KPI & targets"], ["audit", "Audits"], ["caps", "CAP list"], ["inputs", "Bills & expenses"], ["acct", "Accounting"], ["staff", "Station staff & pay"], ["stedit", "Edit station"], ["stdocs", "Station documents"], ["tech", "Tech Team (maintenance logs)"], ["techapp", "Approve maintenance logs"], ["import", "Import sales"]];
-  var VIEW_ONLY = { dash: 1, kpi: 1 };
+  var AREAS = [["dash", "Dashboard"], ["faults", "Charger faults"], ["complaints", "Complaints"], ["incidents", "Incidents"], ["nonsys", "Non-system sales"], ["kpi", "Station KPI & targets"], ["audit", "Audits"], ["caps", "CAP list"], ["inputs", "Bills & expenses"], ["acct", "Accounting"], ["staff", "Station staff & pay"], ["stperf", "Station performance"], ["stedit", "Edit station"], ["stdocs", "Station documents"], ["tech", "Tech Team (maintenance logs)"], ["techapp", "Approve maintenance logs"], ["import", "Import sales"]];
+  var VIEW_ONLY = { dash: 1, kpi: 1, stperf: 1 };
   var EDIT_ONLY = { stedit: 1, techapp: 1 };
   var KIND_AREA = { faults: "faults", complaints: "complaints", incidents: "incidents", nonsys: "nonsys", bills: "inputs", expenses: "inputs", targets: "inputs", staff: "staff", staffchg: "staff", staffot: "staff", stdocs: "stdocs", csat: "complaints", caps: "caps", customers: "acct", prices: "acct", recurring: "acct", otherinc: "acct", invoices: "acct" };
   function lvl(area) { if (S.role === "admin") return 2; var p = S.data && S.data.perms; return p ? p[area] || 0 : 0; }
-  function can(what) { return what === "admin" ? S.role === "admin" : what === "stctl" ? lvl("dash") >= 1 || lvl("kpi") >= 1 || lvl("staff") >= 1 || lvl("stdocs") >= 1 || lvl("stedit") >= 2 : what === "techtab" ? lvl("tech") >= 1 || lvl("techapp") >= 2 : lvl(what) >= 1; }
+  function can(what) { return what === "admin" ? S.role === "admin" : what === "stctl" ? lvl("stperf") >= 1 || lvl("staff") >= 1 || lvl("stdocs") >= 1 || lvl("stedit") >= 2 : what === "techtab" ? lvl("tech") >= 1 || lvl("techapp") >= 2 : lvl(what) >= 1; }
   function canEdit(area) { return lvl(area) >= 2; }
   var $ = function (id) { return document.getElementById(id); };
   var S = { token: "", username: "", user: "", role: "", data: null, cfg: null, sales: null, view: "dash", charts: {}, stationTable: "ops", busy: false };
@@ -730,9 +731,17 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     payload.token = S.token;
     var act = String(payload.action || ""), quiet = act === "ping"; if (!quiet) loadBar(act, true);
     var done = function () { if (!quiet) loadBar(act, false); };
-    return fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" })
-      .then(function (r) { if (!r.ok) throw { code: "http", detail: r.status }; return r.json(); })
-      .then(function (j) { done(); if (!j || !j.ok) throw { code: (j && j.error) || "server_error", detail: j && j.detail }; return j; }, function (e) { done(); throw e; });
+    var tries = 0, wait = [3000, 6000, 10000];
+    var go = function () {
+      return fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload), redirect: "follow" })
+        .then(function (r) { if (!r.ok) throw { code: "http", detail: r.status }; return r.json(); })
+        .then(function (j) {
+          // 'busy' = the Sheet was locked by another save and nothing was written, so it is safe to send again
+          if (j && j.error === "busy" && tries < wait.length) { if (!quiet) setSync("busy", "The Sheet is busy — trying again…"); return new Promise(function (res) { setTimeout(res, wait[tries++]); }).then(go); }
+          done(); if (!j || !j.ok) throw { code: (j && j.error) || "server_error", detail: j && j.detail }; return j;
+        }, function (e) { done(); throw e; });
+    };
+    return go();
   }
   function errText(e) {
     if (!e) return "Unknown problem.";
@@ -740,7 +749,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (e.code === "conflict") return e.detail;
     if (e.code === "forbidden") return "Your role can't do this. Ask an Admin.";
     if (e.code === "signed_out") return "Your sign-in has ended. Sign in again.";
-    if (e.code === "busy") return "The Sheet is busy with another save. Wait a few seconds and try again.";
+    if (e.code === "busy") return "The Sheet stayed busy for about 20 seconds (probably a sales import). Nothing was saved — try again in a minute.";
     if (e.code === "http") return "Could not reach the Google Sheet (error " + e.detail + "). Check the web app URL and that it is deployed for “Anyone”.";
     if (e.code === "server_error") return "The Google Sheet reported a problem: " + (e.detail || "unknown error");
     return "Could not reach the Google Sheet. Check your internet connection and try again.";
@@ -3330,7 +3339,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     $("alMore").hidden = !AL.more;
   }
   /* ---------- Station control: everything about one station on one page ---------- */
-  var SC = { id: "", q: "", span: "6m", multi: [], view: "one" };
+  var SC = { id: "", q: "", span: "6m", multi: [], view: "one", part: "perf" };
   var SC_GC = { "VET-owned": "#0f766e", "Franchised (PNP)": "#6b5ca5", "HSP": "#b26a00", "": "#667085" };
   function staffById(id) { return (S.data.staff || []).filter(function (m) { return m.id === id; })[0]; }
   function staffChanges(m) { return (S.data.staffchg || []).filter(function (c) { return active(c) && c.staff === m.id; }).sort(function (a, b) { return a.effective < b.effective ? -1 : a.effective > b.effective ? 1 : (a.created < b.created ? -1 : 1); }); }
@@ -3591,7 +3600,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var staff = [];
     if (can("staff")) {
       var td = today();
-      (S.data.staff || []).filter(active).forEach(function (m) { var x = staffState(m, td); if (ids2.indexOf(x.station) >= 0 && x.status !== "Left") staff.push({ st: x.station, name: m.name, id: m.id, pos: x.position || "", shift: m.shift || "", phone: m.phone || "", start: m.start || "", status: x.status || "" }); });
+      (S.data.staff || []).filter(active).forEach(function (m) { var x = staffState(m, td); if (ids2.indexOf(x.station) >= 0 && x.status !== "Left") staff.push({ st: x.station, name: m.name, id: m.id, pos: x.position || "", shift: m.shift || "", phone: m.phone || "", start: m.start || "", status: x.status || "", pay: payOf(x) }); });
       staff.sort(function (a, b) { return ids2.indexOf(a.st) - ids2.indexOf(b.st) || (a.name < b.name ? -1 : 1); });
     }
     return { P: P, rows: rows, T: T, wk: wk, last: last, staff: staff };
@@ -3601,9 +3610,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var only = !!SC.attOnly, L = G.staff.filter(function (x) { return !only || /attend/i.test(x.pos); });
     var per = {}; L.forEach(function (x) { per[x.st] = (per[x.st] || 0) + 1; });
     return '<div class="panel" style="margin-top:14px"><div class="section-title" style="margin:0"><h3 style="margin:0"><i class="ti ti-users"></i> Staff at these stations · ' + L.length + '</h3><label class="small inrow" style="gap:6px;cursor:pointer"><input type="checkbox" id="scAttOnly"' + (only ? " checked" : "") + ' style="width:auto"> Service attendants only</label></div>' +
-      (L.length ? '<div class="tbl-wrap" style="margin-top:8px"><table class="sc-gtbl nosort"><thead><tr><th>Station</th><th>Name</th><th>Staff ID</th><th>Position</th><th>Shift</th><th>Phone</th><th>Started</th><th>Status</th></tr></thead><tbody>' +
+      (L.length ? '<div class="tbl-wrap" style="margin-top:8px"><table class="sc-gtbl nosort"><thead><tr><th>Station</th><th>Name</th><th>Staff ID</th><th>Position</th><th>Shift</th><th>Phone</th><th class="num">Salary (USD)</th><th>Started</th><th>Status</th></tr></thead><tbody>' +
         L.map(function (x, i) { var first = i === 0 || L[i - 1].st !== x.st;
-          return '<tr class="click" data-open="staff" data-id="' + esc(x.id) + '"' + (first && i ? ' style="border-top:2px solid var(--line)"' : "") + "><td>" + (first ? "<b>" + esc(stName(x.st)) + '</b> <span class="small muted">' + per[x.st] + "</span>" : "") + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.id) + "</td><td>" + esc(x.pos) + "</td><td>" + esc(x.shift) + "</td><td>" + esc(x.phone || "—") + "</td><td>" + (x.start ? fDate(x.start) : "—") + '</td><td><span class="chip ' + (x.status === "Suspended" ? "bad" : x.status === "Probation" ? "warn" : "ok") + '">' + esc(x.status || "Active") + "</span></td></tr>"; }).join("") + "</tbody></table></div>"
+          return '<tr class="click" data-open="staff" data-id="' + esc(x.id) + '"' + (first && i ? ' style="border-top:2px solid var(--line)"' : "") + "><td>" + (first ? "<b>" + esc(stName(x.st)) + '</b> <span class="small muted">' + per[x.st] + "</span>" : "") + "</td><td><b>" + esc(x.name) + "</b></td><td>" + esc(x.id) + "</td><td>" + esc(x.pos) + "</td><td>" + esc(x.shift) + "</td><td>" + esc(x.phone || "—") + '</td><td class="num">' + (x.pay ? "$" + n0(x.pay) : "—") + "</td><td>" + (x.start ? fDate(x.start) : "—") + '</td><td><span class="chip ' + (x.status === "Suspended" ? "bad" : x.status === "Probation" ? "warn" : "ok") + '">' + esc(x.status || "Active") + "</span></td></tr>"; }).join("") +
+        '<tr class="total"><td colspan="6"><b>Monthly base payroll · ' + L.length + " staff</b></td><td class=\"num\"><b>$" + n0(L.reduce(function (a, x) { return a + (x.pay || 0); }, 0)) + "</b></td><td></td><td></td></tr></tbody></table></div>"
         : '<p class="muted">No ' + (only ? "service attendants" : "staff") + " recorded at these stations (partner and host sites usually have no VET staff).</p>") +
       (G.rows.some(function (r) { return !per[r.id]; }) && L.length ? '<p class="small muted" style="margin:6px 0 0">No ' + (only ? "attendants" : "staff") + " recorded at: " + esc(G.rows.filter(function (r) { return !per[r.id]; }).map(function (r) { return r.name; }).join(", ")) + ".</p>" : "") + "</div>";
   }
@@ -3618,7 +3628,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     ensureSales(from, td2).then(function () {
       if (SC.view !== "group" || !$("scGrpBody")) return;
       var G = scGroupData(ids), P = G.P, T = G.T;
-      $("scGrpX").onclick = function () { exportScGroup(G); };
+      if (!can("stperf") && !can("staff")) $("scGrpX").hidden = true; else $("scGrpX").onclick = function () { exportScGroup(G); };
       var chg = function (x, y) { if (!wk || !y) return ""; var d = x / y - 1; return Math.abs(d) < 0.005 ? "" : ' <span class="small" style="color:' + (d > 0 ? "var(--ok)" : "var(--crit)") + '">' + (d > 0 ? "▲" : "▼") + Math.round(Math.abs(d) * 100) + "%</span>"; };
       var vt = function (r) { var rv = r.tgtRev !== undefined ? r.tgtRev : r.rev; return r.tgt ? '<span class="chip ' + (rv / r.tgt >= 1 ? "ok" : rv / r.tgt >= 0.9 ? "warn" : "bad") + '"' + (r.tgtRev !== undefined && r.tgtRev !== r.rev ? ' title="Stations with a target only"' : "") + '>' + pct(rv / r.tgt, 0) + "</span>" : '<span class="muted">—</span>'; };
       var iss = function (r) { var n = (r.openF || 0) + (r.openC || 0) + (r.openI || 0); return n ? '<span class="chip bad" title="faults ' + (r.openF || 0) + " · complaints " + (r.openC || 0) + " · incidents " + (r.openI || 0) + '">' + n + "</span>" : "0"; };
@@ -3626,14 +3636,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       var h = '<p class="small muted" style="margin:8px 0">' + esc(period) + " · revenue = system + non-system sales · sales imported up to " + fDate(G.last) + "</p>" +
         '<div style="height:260px;margin-bottom:12px"><canvas id="scGrpC"></canvas></div>' +
         '<div class="tbl-wrap"><table class="sc-gtbl nosort"><thead><tr><th>Station</th><th>Type</th><th>Route</th><th class="num">Sessions</th><th class="num">Energy (kWh)</th><th class="num">Revenue (USD)</th><th>vs target</th><th class="num">Success</th><th class="num">Uptime</th><th>Last audit</th><th class="num">Open issues</th><th class="num">Open CAPs</th></tr></thead><tbody>' +
-        G.rows.map(function (r) { return '<tr class="click" data-scgo="' + esc(r.id) + '" title="Open ' + esc(r.name) + '"><td><b>' + esc(r.name) + '</b> <span class="small muted">' + esc(r.id) + '</span></td><td><span class="chip" style="border-color:' + SC_GC[r.type] + ";color:" + SC_GC[r.type] + '">' + esc(r.type === "Franchised (PNP)" ? "PNP" : r.type === "VET-owned" ? "VET" : r.type) + "</span></td><td>" + esc(r.nr || "—") + '</td><td class="num">' + n0(r.ses) + chg(r.ses, r.prevSes) + '</td><td class="num">' + n0(r.kwh) + chg(r.kwh, r.prevKwh) + '</td><td class="num"><b>$' + n0(r.rev) + "</b>" + chg(r.rev, r.prevRev) + "</td><td>" + vt(r) + '</td><td class="num">' + pct(r.succ, 1) + '</td><td class="num">' + pct(r.up, 1) + "</td><td>" + (r.audit ? fDate(r.audit.date).slice(0, 9) + (kNum(r.audit.score) ? "" : " · " + pct(r.audit.score, 0)) : '<span class="muted">none</span>') + '</td><td class="num">' + iss(r) + '</td><td class="num">' + (r.caps ? n0(r.caps) + (r.capOver ? ' <span class="chip bad">' + r.capOver + " late</span>" : "") : "0") + "</td></tr>"; }).join("") +
+        G.rows.map(function (r) { return '<tr class="click" data-scgo="' + esc(r.id) + '" title="Open ' + esc(r.name) + '"><td><b>' + esc(r.name) + '</b> <span class="small muted">' + esc(r.id) + '</span><div class="small muted">' + esc((S.cfg.stById[r.id] || {}).province || "") + '</div></td><td><span class="chip" style="border-color:' + SC_GC[r.type] + ";color:" + SC_GC[r.type] + '">' + esc(r.type === "Franchised (PNP)" ? "PNP" : r.type === "VET-owned" ? "VET" : r.type) + "</span></td><td>" + esc(r.nr || "—") + '</td><td class="num">' + n0(r.ses) + chg(r.ses, r.prevSes) + '</td><td class="num">' + n0(r.kwh) + chg(r.kwh, r.prevKwh) + '</td><td class="num"><b>$' + n0(r.rev) + "</b>" + chg(r.rev, r.prevRev) + "</td><td>" + vt(r) + '</td><td class="num">' + pct(r.succ, 1) + '</td><td class="num">' + pct(r.up, 1) + "</td><td>" + (r.audit ? fDate(r.audit.date).slice(0, 9) + (kNum(r.audit.score) ? "" : " · " + pct(r.audit.score, 0)) : '<span class="muted">none</span>') + '</td><td class="num">' + iss(r) + '</td><td class="num">' + (r.caps ? n0(r.caps) + (r.capOver ? ' <span class="chip bad">' + r.capOver + " late</span>" : "") : "0") + "</td></tr>"; }).join("") +
         '<tr class="total"><td><b>Total · ' + G.rows.length + ' stations</b></td><td></td><td></td><td class="num"><b>' + n0(T.ses) + "</b>" + chg(T.ses, T.prevSes) + '</td><td class="num"><b>' + n0(T.kwh) + "</b>" + chg(T.kwh, T.prevKwh) + '</td><td class="num"><b>$' + n0(T.rev) + "</b>" + chg(T.rev, T.prevRev) + "</td><td>" + vt(T) + '</td><td class="num">' + pct(T.succ, 1) + '</td><td class="num">' + pct(T.up, 1) + '</td><td></td><td class="num">' + n0(G.rows.reduce(function (a, r) { return a + (r.openF || 0) + (r.openC || 0) + (r.openI || 0); }, 0)) + '</td><td class="num">' + n0(G.rows.reduce(function (a, r) { return a + r.caps; }, 0)) + "</td></tr></tbody></table></div>" +
         '<p class="small muted" style="margin:6px 0 0">Click a station to open it. ' + (wk ? "▲▼ = change against the week before. " : "") + "Open issues = open faults + complaints + incidents now.</p>";
-      $("scGrpBody").innerHTML = h + scStaffHtml(G);
+      $("scGrpBody").innerHTML = (can("stperf") ? h : "") + scStaffHtml(G) + (!can("stperf") && !can("staff") ? '<p class="muted">Your role has no station parts to show.</p>' : "");
       var attBind = function () { var c = $("scAttOnly"); if (c) c.onchange = function () { SC.attOnly = c.checked; c.closest(".panel").outerHTML = scStaffHtml(G); attBind(); }; };
       attBind();
       $("scGrpBody").querySelectorAll("[data-scgo]").forEach(function (tr) { tr.onclick = function () { SC.id = tr.getAttribute("data-scgo"); SC.view = "one"; renderStCtl(); }; });
-      if (window.Chart) {
+      if (window.Chart && can("stperf")) {
         if (S.charts.scGrp) S.charts.scGrp.destroy();
         var PAL = ["#0f766e", "#6b5ca5", "#c08a1e", "#3b82a0", "#b42318", "#7a9e3f", "#b5568f", "#4f6d7a", "#d97706", "#2f855a", "#8b5cf6", "#94a3b8"];
         var lab = P.cols.map(function (c, i) { if (wk) { var x = new Date(c + "T00:00:00"); return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x.getDay()] + " " + fDate(c).slice(0, 6); } return MON[+c.slice(5) - 1] + " " + c.slice(2, 4) + (P.partial && i === 5 ? "*" : ""); });
@@ -3649,12 +3659,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function exportScGroupXl(EJ, G) {
     var X = XBook(EJ), P = G.P, wk = G.wk, colLab = function (c) { return wk ? c : c + (P.partial && c === P.cols[5] ? " (so far)" : ""); };
     var info = ["Stations (" + G.rows.length + "): " + G.rows.map(function (r) { return r.id + " " + r.name; }).join(", "), (wk ? "Last week " + P.from + " to " + P.to + " · compared with " + P.pf + " to " + P.pt : "Last 6 months " + P.cols[0] + " to " + P.to) + " · sales imported up to " + G.last, "Revenue = system + non-system sales, USD at " + n0(S.cfg.khrUsd) + " KHR · Exported " + nowStr() + " by " + S.user];
-    var cols = [{ h: "Station ID", w: 10 }, { h: "Station", w: 20, wrap: true }, { h: "Type", w: 14 }, { h: "Route", w: 10 }, { h: "Sessions", w: 10, f: "int" }, { h: "Energy kWh", w: 12, f: "int" }, { h: "Revenue USD", w: 12, f: "usd" }];
+    var cols = [{ h: "Station ID", w: 10 }, { h: "Station", w: 20, wrap: true }, { h: "Province", w: 16, wrap: true }, { h: "Type", w: 14 }, { h: "Route", w: 10 }, { h: "Sessions", w: 10, f: "int" }, { h: "Energy kWh", w: 12, f: "int" }, { h: "Revenue USD", w: 12, f: "usd" }];
     if (wk) cols = cols.concat([{ h: "Revenue week before", w: 12, f: "usd" }, { h: "Change", w: 9, f: "pct" }]);
     cols = cols.concat([{ h: "Target USD", w: 11, f: "usd" }, { h: "vs target", w: 9, f: "pct" }, { h: "Session success", w: 9, f: "pct" }, { h: "Charger uptime", w: 9, f: "pct" }, { h: "Last audit", w: 11, center: true }, { h: "Audit score", w: 9, f: "pct" }, { h: "Open issues", w: 8, f: "int" }, { h: "Open CAPs", w: 8, f: "int" }]);
+    if (can("stperf")) {
     var sh = X.sheet("Summary", { title: "STATION GROUP REPORT — " + (wk ? "LAST WEEK" : "LAST 6 MONTHS"), docKey: "Period report", info: info, freezeCols: 2, cols: cols });
     var line = function (r, tot) {
-      var v = [tot ? "All" : r.id, tot ? "Total · " + G.rows.length + " stations" : r.name, tot ? "" : r.type, tot ? "" : r.nr, Math.round(r.ses), Math.round(r.kwh), Math.round(r.rev * 100) / 100];
+      var v = [tot ? "All" : r.id, tot ? "Total · " + G.rows.length + " stations" : r.name, tot ? "" : (S.cfg.stById[r.id] || {}).province || "", tot ? "" : r.type, tot ? "" : r.nr, Math.round(r.ses), Math.round(r.kwh), Math.round(r.rev * 100) / 100];
       if (wk) v = v.concat([r.prevRev === null ? "" : Math.round(r.prevRev * 100) / 100, r.prevRev ? r.rev / r.prevRev - 1 : ""]);
       return v.concat([r.tgt ? Math.round(r.tgt) : "", r.tgt ? (tot ? r.tgtRev : r.rev) / r.tgt : "", isNaN(r.succ) ? "" : r.succ, isNaN(r.up) ? "" : r.up, tot || !r.audit ? "" : r.audit.date, tot || !r.audit || kNum(r.audit.score) ? "" : r.audit.score, tot ? G.rows.reduce(function (a, x) { return a + (x.openF || 0) + (x.openC || 0) + (x.openI || 0); }, 0) : (r.openF || 0) + (r.openC || 0) + (r.openI || 0), tot ? G.rows.reduce(function (a, x) { return a + x.caps; }, 0) : r.caps]);
     };
@@ -3667,11 +3678,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       G.rows.forEach(function (r) { var vals = P.cols.map(function (c, i) { var v = (r.cell[c] || {})[k[1]] || 0; tot[i] += v; return k[2] === "usd" ? Math.round(v * 100) / 100 : Math.round(v); }); m.add([r.id, r.name].concat(vals).concat([vals.reduce(function (a, b) { return a + b; }, 0)])); });
       m.add(["All", "Total"].concat(tot.map(function (v) { return k[2] === "usd" ? Math.round(v * 100) / 100 : Math.round(v); })).concat([Math.round(tot.reduce(function (a, b) { return a + b; }, 0) * 100) / 100]), { bold: true, fill: m.SOFT }); m.done();
     });
+    }
     if (can("staff")) {
       var L = G.staff.filter(function (x) { return !SC.attOnly || /attend/i.test(x.pos); });
       var sf = X.sheet("Staff", { title: (SC.attOnly ? "SERVICE ATTENDANTS" : "STAFF") + " AT THE SELECTED STATIONS", docKey: "Period report", info: [info[0], "Current staff on " + fDate(today()) + " (" + L.length + ")" + (SC.attOnly ? " · service attendants only" : ""), info[2]], freezeCols: 2,
-        cols: [{ h: "Station ID", w: 10 }, { h: "Station", w: 18, wrap: true }, { h: "Name", w: 24, wrap: true }, { h: "Staff ID", w: 10 }, { h: "Position", w: 18, wrap: true }, { h: "Shift", w: 12 }, { h: "Phone", w: 14 }, { h: "Started", w: 11, center: true }, { h: "Status", w: 11 }] });
-      L.forEach(function (x) { sf.add([x.st, stName(x.st), x.name, x.id, x.pos, x.shift, x.phone, x.start, x.status || "Active"]); });
+        cols: [{ h: "Station ID", w: 10 }, { h: "Station", w: 18, wrap: true }, { h: "Name", w: 24, wrap: true }, { h: "Staff ID", w: 10 }, { h: "Position", w: 18, wrap: true }, { h: "Shift", w: 12 }, { h: "Phone", w: 14 }, { h: "Salary USD", w: 11, f: "usd" }, { h: "Started", w: 11, center: true }, { h: "Status", w: 11 }] });
+      L.forEach(function (x) { sf.add([x.st, stName(x.st), x.name, x.id, x.pos, x.shift, x.phone, x.pay || "", x.start, x.status || "Active"]); });
+      if (L.length) sf.add(["All", "Monthly base payroll · " + L.length + " staff", "", "", "", "", "", L.reduce(function (a, x) { return a + (x.pay || 0); }, 0), "", ""], { bold: true, fill: sf.SOFT });
       if (!L.length) sf.add(["", "No staff recorded at these stations"]);
       sf.done();
     }
@@ -3797,8 +3810,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       ["Franchisee / partner", custs.length ? custs.map(function (c) { return esc(c.billName) + (c.royPct !== "" && c.royPct !== undefined ? " · royalty " + esc(String(royPctOf(c))) + "%" : ""); }).join("<br>") : '<span class="muted">none</span>'],
       ["Tenants / monthly rent", rents.length ? rents.map(function (r) { var c = custById(r.customer); return esc((c ? c.billName : r.customer) + " · " + n0(+r.amount) + " KHR"); }).join("<br>") : '<span class="muted">none</span>'],
       ["Special prices in force", prices.length ? prices.length + " rule" + (prices.length > 1 ? "s" : "") : '<span class="muted">none</span>']]) + "</div>";
-    body.innerHTML = head + '<div class="sc-grid">' + equip + '<div class="panel" id="scPerf"><h3><i class="ti ti-activity"></i> Performance</h3><p class="muted">Loading…</p></div>' + comm + '<div class="panel" id="scComp"><h3><i class="ti ti-shield-check"></i> Compliance &amp; open issues</h3><p class="muted">Loading…</p></div>' +
-      '<div class="panel sc-trend" id="scTrend"><div class="section-title" style="margin:0"><h3 style="margin:0" id="scTrendH"><i class="ti ti-chart-line"></i> ' + (SC.span === "7d" ? "Sales — last week, day by day" : "Sales — last 6 months") + '</h3><div class="sc-seg noprint" style="margin:0"><span class="small muted">Show</span><button type="button" data-span="7d" aria-selected="' + (SC.span === "7d") + '">Last week</button><button type="button" data-span="6m" aria-selected="' + (SC.span !== "7d") + '">Last 6 months</button></div></div><div class="sc-chart"><canvas id="scTrendC" aria-label="Monthly revenue of this station, last 6 months"></canvas></div><p class="small muted" id="scTrendN" style="margin:8px 0 0">Loading…</p></div></div>' + docsHtml + staffHtml;
+    // three parts, each with its own permission: Performance (stperf), Documents (stdocs), Staff (staff)
+    var parts = [["perf", "Performance", "ti-activity", can("stperf")], ["docs", "Documents", "ti-file-certificate", can("stdocs")], ["staff", "Staff", "ti-users", can("staff")]].filter(function (p) { return p[3]; });
+    if (!parts.some(function (p) { return p[0] === SC.part; })) SC.part = parts.length ? parts[0][0] : "";
+    var tabs = parts.length ? '<div class="sc-seg sc-parts noprint">' + parts.map(function (p) { return '<button type="button" data-part="' + p[0] + '" aria-selected="' + (SC.part === p[0]) + '"><i class="ti ' + p[2] + '"></i> ' + p[1] + "</button>"; }).join("") + "</div>" : "";
+    if (SC.part !== "perf") { body.innerHTML = head + tabs + (can("stperf") ? "" : '<div class="sc-grid" style="margin-top:14px">' + equip + "</div>") + (SC.part === "docs" ? docsHtml : SC.part === "staff" ? staffHtml : '<p class="muted">Your role has no station parts to show.</p>'); }
+    else body.innerHTML = head + tabs + '<div class="sc-grid" style="margin-top:14px">' + equip + '<div class="panel" id="scPerf"><h3><i class="ti ti-activity"></i> Performance</h3><p class="muted">Loading…</p></div>' + comm + '<div class="panel" id="scComp"><h3><i class="ti ti-shield-check"></i> Compliance &amp; open issues</h3><p class="muted">Loading…</p></div>' +
+      '<div class="panel sc-trend" id="scTrend"><div class="section-title" style="margin:0"><h3 style="margin:0" id="scTrendH"><i class="ti ti-chart-line"></i> ' + (SC.span === "7d" ? "Sales — last week, day by day" : "Sales — last 6 months") + '</h3><div class="sc-seg noprint" style="margin:0"><span class="small muted">Show</span><button type="button" data-span="7d" aria-selected="' + (SC.span === "7d") + '">Last week</button><button type="button" data-span="6m" aria-selected="' + (SC.span !== "7d") + '">Last 6 months</button></div></div><div class="sc-chart"><canvas id="scTrendC" aria-label="Monthly revenue of this station, last 6 months"></canvas></div><p class="small muted" id="scTrendN" style="margin:8px 0 0">Loading…</p></div></div>';
+    body.querySelectorAll("[data-part]").forEach(function (b) { b.onclick = function () { SC.part = b.getAttribute("data-part"); drawStCtl(); }; });
     $("scPrint").onclick = function () { window.print(); };
     if ($("scEdit")) $("scEdit").onclick = function () { openRecord("station", s.id); };
     var newDoc = function () { openRecord("stdocs", null); var f = $("formRec"); if (f.elements.station) f.elements.station.value = s.id; };
@@ -3808,6 +3827,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       openRecord("staffchg", null); var f = $("formRec"); f.elements.staff.value = m.id; f.elements.effective.value = today(); f.elements.type.value = "Salary revision"; refreshDynamic();
     }; });
     if ($("scAddStaff")) $("scAddStaff").onclick = function () { openRecord("staff", null); var f = $("formRec"); if (f.elements.station) f.elements.station.value = s.id; };
+    if (SC.part !== "perf") return;
     body.querySelectorAll("[data-span]").forEach(function (b) { b.onclick = function () { SC.span = b.getAttribute("data-span"); drawStCtl(); }; });
     var m0 = today().slice(0, 8) + "01", td2 = today(), id = s.id, p0 = monthAdd(m0, -1), p1 = addDays(m0, -1);
     var wkEnd = S.data.salesRange && S.data.salesRange.last && S.data.salesRange.last < td2 ? S.data.salesRange.last : td2, wk0 = addDays(wkEnd, -6), pw0 = addDays(wkEnd, -13), pw1 = addDays(wkEnd, -7);
