@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&family=Noto+Sans+Khmer:wght@400;600&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" defer></script>
 <style>
 :root {
@@ -338,6 +340,14 @@ body.printing #printArea { display: block; padding: 0 8mm; }
   th { position: static; }
   body { background: #fff; } .panel, .kpi, .tbl-wrap { break-inside: avoid; }
 }
+/* ===== Station map ===== */
+#scMapBox { position: relative; z-index: 0; isolation: isolate; height: 380px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); } #scMapBox.one { height: 230px; }
+.sc-main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.sm-pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pc); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); box-sizing: border-box; } 
+#scMapBox .leaflet-tooltip { font: 600 11px var(--font-body); padding: 1px 5px; color: #10262b; background: #fff; } #scMapBox .leaflet-popup-content { font: 13px/1.45 var(--font-body); color: #10262b; margin: 10px 14px; } #scMapBox .leaflet-popup-content a.dir { display: inline-block; margin-top: 6px; padding: 7px 12px; border-radius: 6px; background: #0b6e75; color: #fff; font-weight: 600; text-decoration: none; }
+.sm-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; } .sm-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+@media (max-width: 720px) { #scMapBox { height: 320px; } }
+.sc-wrap > * { min-width: 0; }
 </style>
 </head>
 <body>
@@ -1837,8 +1847,22 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var ro = !!K.noSave || (kind === "station" ? (rec ? !canEdit("stedit") : S.role !== "admin") : !canEdit(KIND_AREA[kind]));
     $("recSave").disabled = !!(rec && !active(rec) && S.role !== "admin") || ro;
     $("recSave").hidden = ro;
+    if (kind === "station" && !ro && navigator.geolocation) addHereButton(form.elements.loc);
     refreshDynamic();
     if (!$("dlgRec").open) $("dlgRec").showModal();
+  }
+
+  /* station form: fill Location from this device's GPS, for someone standing at the station */
+  function addHereButton(inp) {
+    var row = document.createElement("div"), b = document.createElement("button"), hint = inp.parentNode.querySelector(".hint");
+    row.className = "inrow"; b.type = "button"; b.className = "btn ghost small"; b.textContent = "Use my current location";
+    inp.parentNode.insertBefore(row, inp); row.appendChild(inp); row.appendChild(b);
+    b.onclick = function (ev) {
+      ev.preventDefault(); b.disabled = true; b.textContent = "Finding…";
+      var end = function (msg) { b.disabled = false; b.textContent = "Use my current location"; if (hint) hint.textContent = msg; };
+      navigator.geolocation.getCurrentPosition(function (p) { inp.value = p.coords.latitude.toFixed(6) + ", " + p.coords.longitude.toFixed(6); end("Accurate to about " + Math.round(p.coords.accuracy) + " m. Use this only while you are at the station, then Save."); },
+        function () { end("Could not get this device's location. Allow location access, or paste the numbers from Google Maps."); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    };
   }
 
   function refreshDynamic() {
@@ -1924,6 +1948,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         chk("effective", "end", "Suspended until is before the effective date.");
       }
       if (ED.kind === "incidents") { chk("occurred", "reported", "Reported is before Occurred."); chk("occurred", "closed", "Closed is before Occurred."); if (r.closed && !r.capa) throw "Add the corrective / preventive action before closing the incident."; }
+      if (ED.kind === "station") { var pl = parseLoc(r.loc); r.lat = pl ? pl[0] : ""; r.lng = pl ? pl[1] : ""; delete r.loc; }
     } catch (msg) { $("recErr").textContent = msg; return; }
     if (ED.rec) { r.id = ED.rec.id; r.updated = ED.rec.updated; }
     if (ED.kind === "bills" && $("billExtraOk") && $("billExtraOk").checked) {
@@ -2325,6 +2350,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "_eq", l: "", t: "info", w: 3 },
       { k: "hrs", l: "Operating hrs/day", t: "num" }, { k: "target", l: "Monthly revenue target (USD)", t: "num", hint: "Default for months without a Sales target line" },
       { k: "active", l: "Active (Y / N)", t: "select", req: 1, opts: function () { return ["Y", "N"]; }, get: function (r) { return r.active ? "Y" : "N"; }, hint: "N = closed; kept in history and reports" },
+      { k: "loc", l: "Location (latitude, longitude)", t: "text", w: 3, get: function (r) { var l = stLoc(r); return l ? l.lat + ", " + l.lng : ""; }, hint: "In Google Maps, right-click the station and click the numbers to copy them, then paste here. Empty = not on the map." },
       { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
   var STAFF_POS = ["Station supervisor", "Station attendant", "Technician", "Cashier", "Security guard", "Cleaner", "Other"];
@@ -3559,7 +3585,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var nPick = SC.multi.length;
     var pickBar = nPick ? '<div class="sc-pickbar"><b>' + nPick + "</b> selected" + (nPick > 1 ? '<button class="btn" type="button" id="scGrpGo"' + (SC.view === "group" ? " disabled" : "") + '><i class="ti ti-layout-grid"></i> View group</button>' : '<span class="muted">· tick one more to compare</span>') + '<button class="btn ghost" type="button" id="scGrpClr">Clear</button></div>' : '<p class="small muted" style="margin:2px 2px 0">Tick stations (or a whole group) to see them together.</p>';
     el.innerHTML = '<div class="sc-wrap"><div class="panel sc-list noprint">' + (S.role === "admin" ? '<button class="btn" type="button" id="scNew" style="width:100%;margin-bottom:8px">+ Add station</button>' : "") + '<input type="search" id="scQ" placeholder="Search stations…" value="' + esc(SC.q) + '">' +
-      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '"><i class="ti ti-category"></i> Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> Route (NR)</button></div>' + pickBar + (lh || '<p class="muted">No match.</p>') + '</div><div id="scBody"></div></div>';
+      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '"><i class="ti ti-category"></i> Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> Route (NR)</button></div>' + pickBar + (lh || '<p class="muted">No match.</p>') + '</div><div class="sc-main"><div class="panel noprint" id="scMap"></div><div id="scBody"></div></div></div>';
     if ($("scNew")) $("scNew").onclick = function () { openRecord("station", null); };
     el.querySelectorAll("[data-grp]").forEach(function (b) { b.onclick = function () { SC.group = b.getAttribute("data-grp"); renderStCtl(); }; });
     $("scQ").oninput = function () { SC.q = this.value; var pos = this.selectionStart; renderStCtl(); var i = $("scQ"); i.focus(); i.setSelectionRange(pos, pos); };
@@ -3571,6 +3597,58 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if ($("scGrpGo")) $("scGrpGo").onclick = function () { SC.view = "group"; renderStCtl(); };
     if ($("scGrpClr")) $("scGrpClr").onclick = function () { SC.multi = []; SC.view = "one"; renderStCtl(); };
     if (SC.view === "group" && SC.multi.length > 1) drawScGroup(); else drawStCtl();
+    drawScMap();
+  }
+  /* Station map: positions come from Latitude / Longitude on the Stations tab (Edit station > Location) */
+  function stLoc(s) {
+    var a = s.lat === "" || s.lat === undefined ? NaN : +s.lat, b = s.lng === "" || s.lng === undefined ? NaN : +s.lng;
+    return isFinite(a) && isFinite(b) ? { lat: a, lng: b } : null;
+  }
+  /* "11.5564, 104.9282", 11°33'23.0"N 104°55'41.5"E, or a full Google Maps link with a pin in it */
+  function parseLoc(v) {
+    var t = String(v || "").trim(), m, a, b; if (!t) return null;
+    var far = "Enter a location in Cambodia: latitude first, then longitude, e.g. 11.55640, 104.92820.";
+    if (/^https?:/i.test(t)) {
+      if (/goo\.gl/i.test(t)) throw "Short Google Maps links can't be read here. Open the link, then copy the numbers (e.g. 11.55640, 104.92820).";
+      var all = t.match(/!3d-?\d+\.\d+!4d-?\d+\.\d+/g);
+      if (all) { m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(all[all.length - 1]); }
+      else m = /[?&](?:q|query|destination|ll)=(-?\d+\.\d+)(?:,|%2C)(?:\+|%20)*(-?\d+\.\d+)/i.exec(t);
+      if (!m) throw "There is no pin position in that link. Copy the numbers from Google Maps instead.";
+      a = +m[1]; b = +m[2];
+    } else if ((m = /^\(?\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/.exec(t))) { a = +m[1]; b = +m[2]; }
+    else if ((m = /^(\d+)\s*°\s*(\d+)\s*['′’]\s*([\d.]+)\s*["″”]?\s*N[\s,]*(\d+)\s*°\s*(\d+)\s*['′’]\s*([\d.]+)\s*["″”]?\s*E$/i.exec(t))) { a = +m[1] + m[2] / 60 + m[3] / 3600; b = +m[4] + m[5] / 60 + m[6] / 3600; }
+    else throw far;
+    if (!(a >= 9 && a <= 15 && b >= 102 && b <= 108)) throw far;
+    return [+a.toFixed(6), +b.toFixed(6)];
+  }
+  function drawScMap() {
+    var box = $("scMap"); if (!box) return;
+    if (SC.map) { try { SC.map.remove(); } catch (e) {} SC.map = null; }
+    var group = SC.view === "group" && SC.multi.length > 1, all = !!SC.mapAll;
+    if (SC.mapShut === undefined) SC.mapShut = !foldOpen("scMap");   // remembered on this device
+    var shut = SC.mapShut;
+    var list = all ? S.data.stations : (group ? SC.multi : [SC.id]).map(function (id) { return S.cfg.stById[id]; }).filter(Boolean);
+    var pins = [], none = []; list.forEach(function (s) { var l = stLoc(s); if (l) pins.push({ s: s, l: l }); else none.push(s); });
+    var types = {}; pins.forEach(function (p) { types[typeGroup(p.s.type)] = 1; });
+    box.innerHTML = '<div class="section-title" style="margin:' + (shut ? "0" : "0 0 8px") + '"><h3 style="margin:0"><i class="ti ti-map-pin"></i> ' + (all ? "All stations" : group ? pins.length + " selected stations" : "Location · " + esc(list[0] ? list[0].short : "")) + '</h3><div class="inrow">' + (shut ? "" : '<button type="button" class="btn ghost small" id="scMapAll">' + (all ? "Show selected only" : "Show all stations") + "</button>") + '<button type="button" class="btn ghost small" id="scMapFold" aria-expanded="' + !shut + '"><i class="ti ti-chevron-' + (shut ? "down" : "up") + '"></i> ' + (shut ? "Show map" : "Hide map") + "</button></div></div>" + (shut ? "" :
+      (pins.length ? '<div id="scMapBox"' + (pins.length === 1 ? ' class="one"' : "") + "></div>" : "") +
+      (pins.length > 1 ? '<div class="small muted sm-key">' + Object.keys(types).map(function (t) { return "<span><i style=\"background:" + (SC_GC[t] || "#667085") + '"></i>' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
+      (none.length ? '<p class="small" style="margin:8px 0 0;color:var(--warn)">No location yet: ' + esc(none.map(function (s) { return s.short; }).join(", ")) + "</p>" : ""));
+    $("scMapFold").onclick = function () { try { localStorage.setItem("dor.fold.scMap", shut ? "1" : "0"); } catch (e) {} SC.mapShut = !shut; drawScMap(); };
+    if (shut) return;
+    $("scMapAll").onclick = function () { SC.mapAll = !SC.mapAll; drawScMap(); };
+    if (!pins.length) return;
+    if (!window.L) { $("scMapBox").innerHTML = '<p class="muted" style="padding:14px">The map needs an internet connection.</p>'; return; }
+    var m = SC.map = L.map("scMapBox", { scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
+    pins.forEach(function (p) {
+      var s = p.s, at = p.l.lat.toFixed(6) + "," + p.l.lng.toFixed(6);
+      var mk = L.marker([p.l.lat, p.l.lng], { title: s.short, alt: s.short, icon: L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 26], popupAnchor: [0, -24], tooltipAnchor: [11, -14], html: '<div class="sm-pin" style="--pc:' + (SC_GC[typeGroup(s.type)] || "#667085") + '"></div>' }) }).addTo(m);
+      mk.bindPopup("<b>" + esc(s.name) + "</b><br>" + esc(s.id) + " · " + esc(s.type) + "<br>" + at.replace(",", ", ") + '<br><a class="dir" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + at + '">Directions</a>', { maxWidth: 240 });
+      if (pins.length > 1 && pins.length <= 12) mk.bindTooltip(esc(s.short), { permanent: true, direction: "right" });
+    });
+    if (pins.length === 1) m.setView([pins[0].l.lat, pins[0].l.lng], 15);
+    else m.fitBounds(pins.map(function (p) { return [p.l.lat, p.l.lng]; }), { padding: [36, 36], maxZoom: 15 });
   }
   /* Station control — group view: several stations side by side (last week or last 6 months), with a combined chart and an Excel report */
   function scGroupData(ids) {
