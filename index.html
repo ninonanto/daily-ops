@@ -349,7 +349,15 @@ body.printing #printArea { display: block; padding: 0 8mm; }
 /* ===== Station map ===== */
 #scMapBox { position: relative; z-index: 0; isolation: isolate; height: 380px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); } #scMapBox.one { height: 230px; }
 .sc-main { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-.sm-pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pc); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); box-sizing: border-box; } 
+.sm-pin { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--pc); border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.5); box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+.sm-pin b { transform: rotate(45deg); color: #fff; font: 700 11px/1 Arial, sans-serif; letter-spacing: -.02em; }
+#scMapBox .leaflet-tooltip.sm-road { background: #f59e0b; color: #3b2300; border: 2px solid #fff; font: 700 12px var(--font-body); padding: 2px 8px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+#scMapBox .leaflet-tooltip.sm-road::before { display: none; }
+/* road picked: pins drop in by rank, then the road draws itself (off when the device asks for less motion) */
+@keyframes smDrop { 0% { opacity: 0; transform: translateY(-22px) rotate(-45deg); } 70% { opacity: 1; transform: translateY(2px) rotate(-45deg); } 100% { opacity: 1; transform: translateY(0) rotate(-45deg); } }
+.sm-pin.drop { animation: smDrop .42s cubic-bezier(.3,.7,.4,1) both; animation-delay: var(--dl, 0s); }
+#scMapBox .leaflet-tooltip.sm-road.show { animation: smFade .3s ease-out both; } @keyframes smFade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sm-pin.drop, #scMapBox .leaflet-tooltip.sm-road.show { animation: none; } } 
 #scMapBox .leaflet-tooltip { font: 600 11px var(--font-body); padding: 1px 5px; color: #10262b; background: #fff; } #scMapBox .leaflet-popup-content { font: 13px/1.45 var(--font-body); color: #10262b; margin: 10px 14px; } #scMapBox .leaflet-popup-content a.dir { display: inline-block; margin-top: 6px; padding: 7px 12px; border-radius: 6px; background: #0b6e75; color: #fff; font-weight: 600; text-decoration: none; }
 .sm-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; } .sm-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 @media (max-width: 720px) { #scMapBox { height: 320px; } }
@@ -416,6 +424,12 @@ details.calc > summary::-webkit-details-marker { display: none; } details.calc p
   .hscroll::after, .jump, .fsum { display: none !important; }
   details.calc { display: none; }
 }
+/* ---- v2.2: clearer section headers, daily averages, charger-rating warning ---- */
+#v-dash .group-label, #v-kpi .group-label { margin: 22px 0 10px; padding: 9px 12px; font-size: 13px; letter-spacing: .07em; color: var(--accent); background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; }
+#v-dash .group-label .ti, #v-kpi .group-label .ti { font-size: 17px; }
+#v-dash .group-label.sub { margin: 10px 0 8px; padding: 0 0 0 2px; background: none; border: 0; font-size: 12px; color: var(--muted); letter-spacing: .05em; }
+.rate-warn { margin: 0 0 10px; } .rate-warn ul { margin: 6px 0 0; padding-left: 18px; } .rate-warn li { margin: 2px 0; }
+body.printing-dash .group-label { background: none !important; border-left-width: 3px; padding: 2px 8px; }
 </style>
 </head>
 <body>
@@ -499,6 +513,8 @@ details.calc > summary::-webkit-details-marker { display: none; } details.calc p
     <div class="kpis" id="kComp"></div></div>
     <div class="group-label" id="gSales" data-anchor><i class="ti ti-cash"></i>Sales — system + non-system</div>
     <div class="kpis" id="kSales"></div>
+    <div class="group-label sub" id="gSalesAvg">Sales — daily average</div>
+    <div class="kpis" id="kSalesAvg"></div>
     <div class="group-label" id="gIncome" data-anchor><i class="ti ti-receipt"></i>VET income — royalty fee &amp; other income</div>
     <div class="kpis" id="kIncome"></div>
     <div class="group-label" id="gOps" data-anchor><i class="ti ti-tool"></i>Operations — charger faults &amp; complaints</div>
@@ -1215,7 +1231,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function saveSales(j) { if (S.username && j && j.ok) idbPut("sales:" + S.username, j); }
   function dashSkeleton() {
     var t = '<div class="kpi loading"><span class="t skel">&nbsp;</span><span class="v skel">&nbsp;</span><span class="s skel">&nbsp;</span></div>';
-    [["kSales", 6], ["kIncome", 4], ["kOps", 7], ["kInc", 6]].forEach(function (x) { $(x[0]).innerHTML = new Array(x[1] + 1).join(t); });
+    [["kSales", 6], ["kSalesAvg", 3], ["kIncome", 4], ["kOps", 7], ["kInc", 6]].forEach(function (x) { $(x[0]).innerHTML = new Array(x[1] + 1).join(t); });
     $("tStations").innerHTML = '<div class="skel" style="height:200px;margin:10px"></div>';
   }
 
@@ -1279,6 +1295,15 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       kpi("kWh per session", n1(a.kwhPer), "all sessions", b && chg(a.kwhPer, b.kwhPer, "rel"), "neutral"),
       kpi("Revenue per session (KHR)", n0(a.revPer), "all sessions", b && chg(a.revPer, b.revPer, "rel"), "neutral")
     ].join("");
+    // daily averages: divide by the days that have sales data (days after the latest import are not counted)
+    var dIn = function (f, t) { var e = sr && sr.last && sr.last < t ? sr.last : t; return e < f ? 0 : daysBetween(f, e) + 1; };
+    var dA = dIn(P.from, P.to), dB = B ? dIn(P.cmp[0], P.cmp[1]) : 0, av = function (x, d) { return d ? x / d : NaN; };
+    $("gSalesAvg").textContent = "Sales — daily average" + (dA ? " · " + dA + " day" + (dA > 1 ? "s" : "") + " with sales data" + (dA < pd ? " (of " + pd + ")" : "") : "");
+    $("kSalesAvg").innerHTML = dA ? [
+      kpi("Avg daily revenue (KHR)", n0(av(a.totRev, dA)), usd(av(a.totRev, dA)) + " per day", b && dB && chg(av(a.totRev, dA), av(b.totRev, dB), "rel")),
+      kpi("Avg daily energy delivered (kWh)", n0(av(a.totKwh, dA)), "per day", b && dB && chg(av(a.totKwh, dA), av(b.totKwh, dB), "rel")),
+      kpi("Avg daily sessions", n0(av(a.totSessions, dA)), "per day", b && dB && chg(av(a.totSessions, dA), av(b.totSessions, dB), "rel"))
+    ].join("") : '<p class="small muted" style="margin:0">No sales data in this period yet.</p>';
     addIncome(A, P.from, P.to, ids); if (B) addIncome(B, P.cmp[0], P.cmp[1], ids);
     var ia = A.net, ib = B ? B.net : null;
     $("kIncome").innerHTML = [
@@ -3840,6 +3865,37 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (!(a >= 9 && a <= 15 && b >= 102 && b <= 108)) throw far;
     return [+a.toFixed(6), +b.toFixed(6)];
   }
+  /* rank of every station by average daily revenue over the last 7 days with sales data (1 = highest) */
+  function scRank() {
+    var sr = S.data.salesRange || {}, last = sr.last || "", key = last + "|" + (S.sales ? S.sales.to + S.sales.from : "") + "|" + S.data.stations.length;
+    if (SC.rankKey === key && SC.rank) return SC.rank;
+    var R = { list: [], by: {}, from: "", to: last };
+    if (last && S.sales) {
+      var from = addDays(last, -6), ids = S.data.stations.map(function (s) { return s.id; }), c = calc(from, last, ids, Date.now()).st, khr = S.cfg.khrUsd || 4000;
+      R.from = from;
+      R.list = ids.map(function (id) { return { id: id, v: (c[id] ? c[id].rev : 0) / 7 / khr }; }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v; });
+      R.list.forEach(function (x, i) { R.by[x.id] = { n: i + 1, v: x.v }; });
+    }
+    SC.rank = R; SC.rankKey = key; return R;
+  }
+  /* national road through the given pins: driving route from OSRM along the stations in road order, kept on this device */
+  function scRoadLine(pins, cb) {
+    if (pins.length < 2) return;
+    var pts = pins.map(function (p) { return [p.l.lat, p.l.lng]; }), cx = 0, cy = 0;
+    pts.forEach(function (q) { cx += q[0]; cy += q[1]; }); cx /= pts.length; cy /= pts.length;
+    var d2 = function (a, b) { return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]); };
+    var rest = pts.slice(), start = 0; rest.forEach(function (q, i) { if (d2(q, [cx, cy]) > d2(rest[start], [cx, cy])) start = i; });
+    var ord = [rest.splice(start, 1)[0]];
+    while (rest.length) { var last = ord[ord.length - 1], k = 0; rest.forEach(function (q, i) { if (d2(q, last) < d2(rest[k], last)) k = i; }); ord.push(rest.splice(k, 1)[0]); }
+    var coords = ord.map(function (q) { return q[1].toFixed(5) + "," + q[0].toFixed(5); }).join(";"), ck = "dor.road." + coords;
+    try { var hit = localStorage.getItem(ck); if (hit) { cb(JSON.parse(hit)); return; } } catch (e) {}
+    fetch("https://router.project-osrm.org/route/v1/driving/" + coords + "?overview=simplified&geometries=geojson").then(function (r) { return r.json(); }).then(function (j) {
+      var g = j && j.routes && j.routes[0] && j.routes[0].geometry; if (!g) return;
+      var line = g.coordinates.map(function (c) { return [+c[1].toFixed(5), +c[0].toFixed(5)]; });
+      try { localStorage.setItem(ck, JSON.stringify(line)); } catch (e) {}
+      cb(line);
+    }).catch(function () {});
+  }
   function drawScMap() {
     var box = $("scMap"); if (!box) return;
     if (SC.map) { try { SC.map.remove(); } catch (e) {} SC.map = null; }
@@ -3849,9 +3905,15 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var list = all ? S.data.stations : (group ? SC.multi : [SC.id]).map(function (id) { return S.cfg.stById[id]; }).filter(Boolean);
     var pins = [], none = []; list.forEach(function (s) { var l = stLoc(s); if (l) pins.push({ s: s, l: l }); else none.push(s); });
     var types = {}; pins.forEach(function (p) { types[typeGroup(p.s.type)] = 1; });
+    var RK = scRank(), nTot = RK.list.length;
+    // roads to highlight: the national road shared by the selected stations, or every road when all stations are shown grouped by route
+    var nrs = function (s) { return s.nr ? String(s.nr).split(", ").filter(String) : []; }, roads = [];
+    if (pins.length > 1 && !all) { var common = nrs(pins[0].s).filter(function (r) { return pins.every(function (p) { return nrs(p.s).indexOf(r) >= 0; }); }); if (common.length) roads.push({ nr: common[0], pins: pins }); }
+    else if (all && SC.group === "nr") { var seen = {}; pins.forEach(function (p) { nrs(p.s).forEach(function (r) { (seen[r] = seen[r] || []).push(p); }); }); Object.keys(seen).sort().forEach(function (r) { if (seen[r].length > 1) roads.push({ nr: r, pins: seen[r] }); }); }
     box.innerHTML = '<div class="section-title" style="margin:' + (shut ? "0" : "0 0 8px") + '"><h3 style="margin:0"><i class="ti ti-map-pin"></i> ' + (all ? "All stations" : group ? pins.length + " selected stations" : "Location · " + esc(list[0] ? list[0].short : "")) + '</h3><div class="inrow">' + (shut ? "" : '<button type="button" class="btn ghost small" id="scMapAll">' + (all ? "Show selected only" : "Show all stations") + "</button>") + '<button type="button" class="btn ghost small" id="scMapFold" aria-expanded="' + !shut + '"><i class="ti ti-chevron-' + (shut ? "down" : "up") + '"></i> ' + (shut ? "Show map" : "Hide map") + "</button></div></div>" + (shut ? "" :
       (pins.length ? '<div id="scMapBox"' + (pins.length === 1 ? ' class="one"' : "") + "></div>" : "") +
-      (pins.length > 1 ? '<div class="small muted sm-key">' + Object.keys(types).map(function (t) { return "<span><i style=\"background:" + (SC_GC[t] || "#667085") + '"></i>' + esc(t) + "</span>"; }).join("") + "</div>" : "") +
+      (pins.length > 1 ? '<div class="small muted sm-key">' + Object.keys(types).map(function (t) { return "<span><i style=\"background:" + (SC_GC[t] || "#667085") + '"></i>' + esc(t) + "</span>"; }).join("") + (roads.length ? '<span><i style="background:#f59e0b;border-radius:2px;width:18px;height:6px"></i>' + esc(roads.map(function (r) { return r.nr; }).join(", ")) + "</span>" : "") + "</div>" : "") +
+      (nTot ? '<p class="small muted" style="margin:6px 0 0">Number in each pin = rank by average daily revenue, ' + fDate(RK.from) + " – " + fDate(RK.to) + " (1 = highest of " + nTot + " stations).</p>" : "") +
       (none.length ? '<p class="small" style="margin:8px 0 0;color:var(--warn)">No location yet: ' + esc(none.map(function (s) { return s.short; }).join(", ")) + "</p>" : ""));
     $("scMapFold").onclick = function () { try { localStorage.setItem("dor.fold.scMap", shut ? "1" : "0"); } catch (e) {} SC.mapShut = !shut; drawScMap(); };
     if (shut) return;
@@ -3862,12 +3924,39 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
     pins.forEach(function (p) {
       var s = p.s, at = p.l.lat.toFixed(6) + "," + p.l.lng.toFixed(6);
-      var mk = L.marker([p.l.lat, p.l.lng], { title: s.short, alt: s.short, icon: L.divIcon({ className: "", iconSize: [22, 22], iconAnchor: [11, 26], popupAnchor: [0, -24], tooltipAnchor: [11, -14], html: '<div class="sm-pin" style="--pc:' + (SC_GC[typeGroup(s.type)] || "#667085") + '"></div>' }) }).addTo(m);
-      mk.bindPopup("<b>" + esc(s.name) + "</b><br>" + esc(s.id) + " · " + esc(s.type) + "<br>" + at.replace(",", ", ") + '<br><a class="dir" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + at + '">Directions</a>', { maxWidth: 240 });
+      var rk = RK.by[s.id];
+      var mk = L.marker([p.l.lat, p.l.lng], { title: s.short + (rk ? " · rank " + rk.n : ""), alt: s.short, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], popupAnchor: [0, -28], tooltipAnchor: [13, -17], html: '<div class="sm-pin' + (roads.length ? ' drop" style="--dl:' + (p.dl = Math.min(1.2, ((rk ? rk.n : nTot + 1) - 1) * (1.2 / Math.max(1, nTot)))).toFixed(2) + "s;" : '" style="') + "--pc:" + (SC_GC[typeGroup(s.type)] || "#667085") + '"><b>' + (rk ? rk.n : "–") + "</b></div>" }) }).addTo(m);
+      mk.bindPopup("<b>" + esc(s.name) + "</b><br>" + esc(s.id) + " · " + esc(s.type) + "<br>" + (rk ? "Daily revenue rank <b>#" + rk.n + "</b> of " + nTot + " · avg $" + n0(rk.v) + "/day<br>" : "No sales in the last 7 days<br>") + at.replace(",", ", ") + '<br><a class="dir" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + at + '">Directions</a>', { maxWidth: 240 });
       if (pins.length > 1 && pins.length <= 12) mk.bindTooltip(esc(s.short), { permanent: true, direction: "right" });
     });
     if (pins.length === 1) m.setView([pins[0].l.lat, pins[0].l.lng], 15);
     else m.fitBounds(pins.map(function (p) { return [p.l.lat, p.l.lng]; }), { padding: [36, 36], maxZoom: 15 });
+    roads.forEach(function (rd) {
+      scRoadLine(rd.pins, function (line) {
+        if (SC.map !== m) return;   // the map was redrawn meanwhile
+        var casing = L.polyline(line, { color: "#ffffff", weight: 11, opacity: 0.95, interactive: false }).addTo(m);
+        var pl = L.polyline(line, { color: "#f59e0b", weight: 6, opacity: 0.95 }).addTo(m);
+        var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var tip = function () { pl.bindTooltip(esc(rd.nr), { permanent: true, direction: "center", className: "sm-road" + (calm ? "" : " show") }); };
+        if (calm) tip();
+        else {
+          var wait = (Math.max.apply(null, rd.pins.map(function (q) { return q.dl || 0; })) + 0.45) * 1000, dur = Math.max(700, Math.min(1600, line.length * 6));
+          [casing, pl].forEach(function (ly) { var p = ly.getElement && ly.getElement(); if (!p || !p.getTotalLength) return;
+            p.style.opacity = 0;   // hidden until the pins have landed; the length is measured then, once the map has laid the line out
+            setTimeout(function () {
+              var n = p.getTotalLength(); p.style.opacity = "";
+              if (!(n > 0)) return;
+              p.style.strokeDasharray = n + " " + n; p.style.strokeDashoffset = n; p.getBoundingClientRect();
+              p.style.transition = "stroke-dashoffset " + dur + "ms cubic-bezier(.45,.05,.3,1)"; p.style.strokeDashoffset = 0;
+            }, wait);
+            setTimeout(function () { p.style.transition = ""; p.style.strokeDasharray = ""; p.style.strokeDashoffset = ""; p.style.opacity = ""; }, wait + dur + 80); });
+          setTimeout(function () { if (SC.map === m) tip(); }, wait + dur * 0.85);
+          m.once("zoomstart", function () { [casing, pl].forEach(function (ly) { var p = ly.getElement && ly.getElement(); if (p) { p.style.transition = ""; p.style.strokeDasharray = ""; p.style.strokeDashoffset = ""; p.style.opacity = ""; } }); });
+        }
+        pl.bindPopup("<b>" + esc(rd.nr) + "</b><br>" + rd.pins.length + " stations on this road");
+        m.eachLayer(function (ly) { if (ly instanceof L.Marker) ly.setZIndexOffset(1000); });
+      });
+    });
   }
   /* Station control — group view: several stations side by side (last week or last 6 months), with a combined chart and an Excel report */
   function scGroupData(ids) {
@@ -4629,6 +4718,18 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         tooltip: { callbacks: { label: function (c) { return c.datasetIndex ? c.parsed.x + "% of gun-hours plugged in" : c.parsed.x + "% of rated energy"; },
           afterBody: function (it) { var x = eu[it[0].dataIndex], st = S.cfg.stById[x.id] || {}; return x.durHrs > 0 ? [n0(x.durHrs) + " h plugged in on " + n0(st.connectors) + " guns", "Average power while plugged in: " + n0(x.avgKw) + " kW"] : ["No charging duration in the imported sales"]; } } } },
         scales: { x: { beginAtZero: true, ticks: { callback: function (v) { return v + "%"; } } } } } }, function (v) { return v.toFixed(1) + "%"; }));
+    (function () {
+      var cv = $("kc4"); if (!cv) return; var panel = cv.closest(".panel") || cv.parentElement; var w = panel.querySelector(".rate-warn");
+      var prevM = monthAdd(P.from.slice(0, 7) + "-01", -1).slice(0, 7), first = ((S.data.salesRange || {}).first || "9999").slice(0, 7), pv = {};
+      if (prevM >= first) kpiMonthCache(prevM).rows.forEach(function (x) { if (!kNum(x.v.C1)) pv[x.id] = x.v.C1; });
+      var sus = eu.map(function (x) { var p = pv[x.id], st = S.cfg.stById[x.id] || {}, why = [];
+        if (x.v.C1 > 0.6) why.push("energy delivered is " + pct(x.v.C1, 0) + " of rated capacity — above 60% is unusual");
+        if (p !== undefined && p > 0 && !(st.opened && String(st.opened).slice(0, 7) >= prevM) && x.v.C1 >= p * 1.8 && x.v.C1 - p >= 0.15) why.push("jumped from " + pct(p, 0) + " in " + MON[+prevM.slice(5) - 1] + " to " + pct(x.v.C1, 0));
+        return why.length ? "<li><b>" + esc(x.id + " " + x.name) + "</b>: " + why.join("; ") + " · rated power on file " + n0(st.kw) + " kW</li>" : ""; }).filter(String);
+      if (!sus.length) { if (w) w.remove(); return; }
+      if (!w) { w = document.createElement("div"); w.className = "notice rate-warn"; var h = panel.querySelector("h3") || panel.firstElementChild; if (h && h.parentElement === panel) h.insertAdjacentElement("afterend", w); else panel.insertBefore(w, panel.firstChild); }
+      w.innerHTML = '<i class="ti ti-alert-triangle"></i> <b>Check the charger ratings</b> — these figures suggest the chargers or their kW in Station setup may be wrong:<ul>' + sus.join("") + "</ul>";
+    })();
     // 9. appearance score from the latest audit up to the period (sub-score of the audit, info only)
     var ap = K.rows.map(function (x) { return { x: x, s: x.audit ? appScore(x.audit) : null }; }).filter(function (o) { return o.s; }).sort(function (a, b) { return b.s.pct - a.s.pct; });
     var ck9 = {}; (S.data.checklist || []).forEach(function (it) { ck9[it.no] = enOf(it.text); });
@@ -5874,7 +5975,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       ws.getRow(r).height = 18; r++;
     };
     // --- tiles
-    var groups = [["kComplianceWrap", "kComp"], [null, "kSales"], [null, "kIncome"], [null, "kOps"], [null, "kInc"]];
+    var groups = [["kComplianceWrap", "kComp"], [null, "kSales"], [null, "kSalesAvg"], [null, "kIncome"], [null, "kOps"], [null, "kInc"]];
     groups.forEach(function (g) {
       if (g[0] && $(g[0]).hidden) return;
       var box = $(g[1]), tiles = box ? box.querySelectorAll(".kpi") : [];
@@ -6037,7 +6138,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var panel = function (id, cls) { var p = $(id) && $(id).closest(".panel"); if (!p) return ""; var h = p.querySelector("h3"); return '<div class="pd-panel ' + (cls || "") + '"><h3>' + (h ? esc(h.textContent) : "") + "</h3>" + grab(id) + (id === "tByCust" || id === "tByType" ? '<div class="pd-pie">' + img(id === "tByCust" ? "cCustPie" : "cTypePie") + "</div>" : "") + "</div>"; };
     var body =
       '<p class="pd-info">' + info + "</p>" +
-      grp("kComplianceWrap", "kComp") + grp(null, "kSales") + grp(null, "kIncome") + grp(null, "kOps") + grp(null, "kInc") +
+      grp("kComplianceWrap", "kComp") + grp(null, "kSales") + grp(null, "kSalesAvg") + grp(null, "kIncome") + grp(null, "kOps") + grp(null, "kInc") +
       '<section class="pd-blk"><div class="group-label">Open now</div><div class="pd-grid3">' +
         [["tOpenF", "Charger faults"], ["tOpenC", "Complaints"], ["tOpenI", "Incidents"]].map(function (x) { return '<div class="pd-panel"><h3>' + x[1] + "</h3>" + grab(x[0]) + "</div>"; }).join("") + "</div></section>" +
       '<section class="pd-blk pd-break"><div class="group-label">Trends</div><div class="pd-grid2">' +
