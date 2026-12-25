@@ -435,6 +435,12 @@ details.calc > summary::-webkit-details-marker { display: none; } details.calc p
 #v-dash .group-label.sub { margin: 10px 0 8px; padding: 0 0 0 2px; background: none; border: 0; font-size: 12px; color: var(--muted); letter-spacing: .05em; }
 .rate-warn { margin: 0 0 10px; } .rate-warn ul { margin: 6px 0 0; padding-left: 18px; } .rate-warn li { margin: 2px 0; }
 body.printing-dash .group-label { background: none !important; border-left-width: 3px; padding: 2px 8px; }
+/* ---- v2.4: motion — plays only when someone opens a tab, a station or changes the period; silent refreshes stay still ---- */
+.mo-in { animation: moIn .46s cubic-bezier(.2,.7,.3,1) both; animation-delay: calc(var(--mi, 0) * 45ms); }
+@keyframes moIn { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
+.bar > i.mo-bar { transition: width .75s cubic-bezier(.2,.7,.3,1); transition-delay: calc(var(--mi, 0) * 45ms + 120ms); }
+.okr-obar { margin-top: 6px; height: 5px; } .okr-obar > i { background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .mo-in { animation: none; } .bar > i.mo-bar { transition: none; } }
 </style>
 </head>
 <body>
@@ -1553,6 +1559,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var css = getComputedStyle(document.documentElement), V = function (k, d) { return css.getPropertyValue(k).trim() || d; };
     var INK = V("--ink", "#10262b"), MUT = V("--muted", "#557077"), LINE = V("--line", "#d3e4e2"), SURF = V("--surface", "#ffffff"), ACC = V("--accent", "#0b6e75");
     var D = Chart.defaults;
+    moChart(Date.now() < MO.until ? 700 : 0);
     D.color = MUT; D.borderColor = LINE; D.font.family = V("--font-report", "Arial, sans-serif"); D.font.size = 12;
     var L = D.plugins.legend;
     L.labels.usePointStyle = true; L.labels.pointStyle = "rectRounded"; L.labels.padding = 14; L.labels.color = INK;
@@ -4455,7 +4462,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var el = $("v-okr"); if (!el) return;
     if (!OK.loaded) {
       el.innerHTML = '<div class="panel"><p class="muted" style="margin:0">Opening your OKR…</p></div>';
-      api({ action: "okr" }).then(function (j) { OK.data = j.okr; OK.owner = !!j.owner; OK.viewers = j.viewers || []; OK.users = j.users || []; OK.loaded = true; OK.dirty = false; if (S.kpSub === "okr") renderOkr(); })
+      api({ action: "okr" }).then(function (j) { OK.data = j.okr; OK.owner = !!j.owner; OK.viewers = j.viewers || []; OK.users = j.users || []; OK.loaded = true; OK.dirty = false; if (S.kpSub === "okr") { moArm(1200); renderOkr(); } })
         .catch(function (e) { el.innerHTML = '<div class="panel"><p class="muted" style="margin:0">' + (e && e.code === "forbidden" ? "This OKR is private. Ask its owner to add you." : "Could not open the OKR. Try again.") + "</p></div>"; });
       return;
     }
@@ -4477,7 +4484,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var h = '<div class="panel"><div class="section-title"><div><h2 style="margin:0"><i class="ti ti-lock"></i> ' + esc(D.title || "My OKR") + '</h2><div class="small muted">' + esc(D.sub || "") + (D.savedAt ? " · saved " + esc(D.savedAt) + " by " + esc(D.savedBy || "") : "") + "</div></div>" +
       '<div class="inrow noprint">' + (own ? '<label class="btn ghost"><i class="ti ti-upload"></i> Import from Excel<input type="file" id="okrImp" accept=".xlsx" hidden></label>' : "") + '<button type="button" class="btn ghost" id="okrX"><i class="ti ti-file-spreadsheet"></i> Export (.xlsx)</button>' + (own ? '<button type="button" class="btn" id="okrSave"' + (OK.dirty ? "" : " disabled") + '>' + (OK.dirty ? "Save changes" : "Saved") + "</button>" : "") + "</div></div>" +
       '<div class="kpis" style="margin:10px 0 4px"><div class="kpi ' + band[1] + '"><span class="t">Total weighted score</span><span class="v">' + pct(total, 1) + '</span><span class="s">' + band[0] + " · weight × average of the quarters entered</span></div>" +
-      Object.keys(objs).map(function (k) { var o = objs[k]; return '<div class="kpi plain"><span class="t">' + esc(k) + '</span><span class="v">' + pct(o.sc, 1) + '</span><span class="s">of ' + pct(o.wt, 0) + " weight</span></div>"; }).join("") + "</div>" +
+      Object.keys(objs).map(function (k) { var o = objs[k]; return '<div class="kpi plain"><span class="t">' + esc(k) + '</span><span class="v">' + pct(o.sc, 1) + '</span><span class="s">of ' + pct(o.wt, 0) + ' weight</span><div class="bar okr-obar"><i style="width:' + (o.wt ? Math.min(100, o.sc / o.wt * 100) : 0) + '%"></i></div></div>'; }).join("") + "</div>" +
       '<p class="small muted" style="margin:4px 0 10px">' + (own ? "Type the achievement % for each quarter; your number counts. Where the site can work a key result out, the live figure shows under it — press Use to take it. Who else can see this is set in Admin › Roles & permissions. " : "Read-only: shared with you by the owner. ") + "Scoring: ≥ 95% Exceeds · 80–94% Meets · 60–79% Partially meets · below 60% Below expectations.</p>" +
       '<div class="tbl-wrap"><table class="nosort okr-t"><thead><tr><th>#</th><th>Key result</th><th>Focus</th><th>Starting point</th><th class="num">Wt</th><th>' + lq(q4) + " target</th><th>" + lq(q1) + " target</th><th>" + lq(q4) + " achievement</th><th>" + lq(q1) + ' achievement</th><th class="num">Score</th></tr></thead><tbody>';
     var lastObj = "";
@@ -6616,6 +6623,52 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   $("acSub").addEventListener("click", function (ev) { var b = ev.target.closest("[data-sub]"); if (b) showAcSub(b.getAttribute("data-sub")); });
 
   /* ---------------- views, loading, sign-in ---------------- */
+  /* ---------- motion (v2.4): tiles and panels rise in, numbers count up, bars fill, chart bars grow.
+     Armed only by a person's action (tab, sub-tab, station, period); nothing moves on the automatic refresh. ---------- */
+  var MO = { until: 0, t: null, calm: !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches), roots: [], raf: 0 };
+  function moChart(ms) { try { if (window.Chart) { Chart.defaults.animation.duration = ms; Chart.defaults.animation.easing = "easeOutCubic"; } } catch (e) {} }
+  function moArm(ms) { if (MO.calm) return; MO.until = Date.now() + (ms || 1600); moChart(700); clearTimeout(MO.t); MO.t = setTimeout(function () { MO.until = 0; moChart(0); }, ms || 1600); }
+  function moCount(el, delay) {
+    if (el.childNodes.length !== 1 || el.firstChild.nodeType !== 3) return;
+    var txt = el.textContent, m = /^([^\d\-−]*)([\-−]?)([\d,]*\.?\d+)([^\d]*)$/.exec(txt); if (!m) return;
+    var target = +m[3].replace(/,/g, ""); if (!isFinite(target) || target === 0) return;
+    var dec = (m[3].split(".")[1] || "").length, comma = m[3].indexOf(",") >= 0, t0 = 0, dur = 750;
+    var fmt = function (v) { var s = v.toFixed(dec); if (comma) { var p = s.split("."); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ","); s = p.join("."); } return m[1] + m[2] + s + m[4]; };
+    var fin = false; el.textContent = fmt(0);
+    setTimeout(function () { fin = true; if (el.isConnected && el.textContent !== txt && /^[^\d]*[\d,.]+[^\d]*$/.test(el.textContent)) el.textContent = txt; }, dur + (delay || 0) + 200);   // always lands on the real value, even when the page is in the background
+    var step = function (now) { if (fin || !el.isConnected) return; if (!t0) t0 = now + (delay || 0); var k = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3); if (k < 1) { el.textContent = fmt(target * e); requestAnimationFrame(step); } else { fin = true; el.textContent = txt; } };
+    requestAnimationFrame(step);
+  }
+  function moPlay() {
+    MO.raf = 0; var roots = MO.roots; MO.roots = [];
+    var seen = [], n = 0;
+    roots.forEach(function (r) {
+      if (!r.isConnected || r.closest("dialog") || r.closest(".sc-list")) return;
+      var tiles = [].slice.call(r.querySelectorAll(".kpi, .panel, .sc-card")); if (r.matches && r.matches(".kpi, .panel, .sc-card")) tiles.unshift(r);
+      tiles.forEach(function (t) {
+        if (t.offsetParent === null || seen.indexOf(t) >= 0 || (t.parentElement && t.parentElement.closest(".mo-in"))) return;
+        seen.push(t); var i = Math.min(n++, 14); t.style.setProperty("--mi", i); t.classList.remove("mo-in"); void t.offsetWidth; t.classList.add("mo-in");
+        setTimeout(function () { t.classList.remove("mo-in"); }, 1300);   // so a tab shown again later does not replay it
+      });
+      [].forEach.call(r.querySelectorAll(".kpi .v"), function (v, i) { moCount(v, Math.min(i, 14) * 45); });
+      [].forEach.call(r.querySelectorAll(".bar > i"), function (b, i) {
+        var w = b.style.width; if (!w || w === "0%") return;
+        b.classList.add("mo-bar"); b.style.setProperty("--mi", Math.min(i, 14)); b.style.transition = "none"; b.style.width = "0%"; void b.offsetWidth; b.style.transition = ""; b.style.width = w;
+      });
+    });
+  }
+  (function () {
+    var ARM_IDS = ["fPreset", "fFrom", "fTo", "fCompare", "fStation", "fCmpFrom", "fCmpTo", "kpiType", "kpiKey", "kpiSt"];
+    document.addEventListener("click", function (ev) { if (ev.target.closest("#grpTabs button, #tabs button, [data-sub], .sc-item, [data-grp]")) moArm(); }, true);
+    document.addEventListener("change", function (ev) { if (ev.target && ARM_IDS.indexOf(ev.target.id) >= 0) moArm(); }, true);
+    if (MO.calm || !window.MutationObserver) return;
+    new MutationObserver(function (list) {
+      if (Date.now() > MO.until) return;
+      list.forEach(function (m) { [].forEach.call(m.addedNodes, function (nd) { if (nd.nodeType === 1) MO.roots.push(nd); }); });
+      if (MO.roots.length && !MO.raf) MO.raf = requestAnimationFrame(moPlay);
+    }).observe(document.body, { childList: true, subtree: true });
+    moChart(0);
+  })();
   function show(v) {
     S.view = v;
     document.querySelectorAll("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-v") === v ? "true" : "false"); });
@@ -6695,6 +6748,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     }).catch(function (e) { handleError(e, "Loading"); }).then(function () { S.busy = false; });
   }
   function applyData(j, fromCache) {
+    if (!S.moFirst) { S.moFirst = true; moArm(2500); }
       S.data = j; S.role = j.role; S.user = j.user; S.username = j.username; S.cfg = buildCfg(j); S.dataVer = j.dataVer || "";
       S.lastLoad = fromCache ? 0 : Date.now();
       $("whoName").textContent = S.user;
