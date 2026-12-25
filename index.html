@@ -441,6 +441,37 @@ body.printing-dash .group-label { background: none !important; border-left-width
 .bar > i.mo-bar { transition: width .75s cubic-bezier(.2,.7,.3,1); transition-delay: calc(var(--mi, 0) * 45ms + 120ms); }
 .okr-obar { margin-top: 6px; height: 5px; } .okr-obar > i { background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .mo-in { animation: none; } .bar > i.mo-bar { transition: none; } }
+/* ---- v2.5: station control — map and station card side by side ---- */
+.sc-top { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr); gap: 14px; align-items: stretch; }
+.sc-top:has(#scInfo:empty) { grid-template-columns: minmax(0, 1fr); } .sc-top:has(#scInfo:empty) > #scInfo { display: none; }
+.sc-top:not(:has(#scMapBox)) { align-items: start; }
+.sc-top > #scMap { display: flex; flex-direction: column; min-width: 0; } .sc-top > #scMap > * { flex: none; } .sc-top > #scMap > #scMapBox { flex: 1 0 auto; } .sc-top #scMapBox.one { height: 270px; }
+#scInfo > .panel { height: 100%; } #scInfo .sc-head { flex-direction: column; gap: 14px; } #scInfo .sc-head > .inrow { flex-direction: column; align-items: stretch; width: 100%; } #scInfo .sc-head .btn { text-align: left; } #scInfo .sc-sub { line-height: 1.9; }
+.sc-seg.sc-parts { margin: 0; } #scTabs:empty { display: none; } #scBody > :first-child { margin-top: 0 !important; }
+@media (max-width: 1100px) { .sc-top { grid-template-columns: minmax(0, 1fr); } #scInfo .sc-head > .inrow { flex-direction: row; } }
+/* ---- v2.5: glass. The photo (if any) sits blurred behind the page under a veil that keeps text readable; panels are frosted.
+   Real backdrop blur is used only where things scroll underneath, so long pages stay smooth. ---- */
+:root { --bg-photo: linear-gradient(transparent, transparent); --veil: rgba(238, 247, 246, .66); --g1: #cfe9e6; --g2: #e6f1f4; --g3: #bfdfe0; --glass: rgba(255, 255, 255, .7); --glass-strong: rgba(255, 255, 255, .88); --glass-tile: rgba(255, 255, 255, .78); --glass-line: rgba(255, 255, 255, .8); --glass-shadow: 0 6px 24px rgba(11, 60, 66, .10), 0 1px 2px rgba(11, 60, 66, .06); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --veil: rgba(9, 20, 22, .72); --g1: #10302f; --g2: #0d1c1f; --g3: #0f3a3e; --glass: rgba(18, 38, 41, .66); --glass-strong: rgba(16, 34, 37, .9); --glass-tile: rgba(26, 50, 54, .62); --glass-line: rgba(255, 255, 255, .12); --glass-shadow: 0 8px 26px rgba(0, 0, 0, .35); } }
+body { background: transparent; }
+html { background: var(--g2); }
+body::before { content: ""; position: fixed; inset: -80px; z-index: -1; pointer-events: none; background-image: linear-gradient(var(--veil), var(--veil)), var(--bg-photo), linear-gradient(150deg, var(--g1), var(--g2) 45%, var(--g3)); background-size: cover; background-position: center; filter: blur(28px); }
+.band { background: color-mix(in srgb, var(--band) 86%, transparent); }
+.tabbar { background: color-mix(in srgb, var(--tabbar) 62%, transparent); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); border-bottom-color: var(--glass-line); }
+.panel { background: var(--glass); border-color: var(--glass-line); border-radius: 14px; box-shadow: var(--glass-shadow); }
+dialog { background: var(--glass-strong); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-color: var(--glass-line); border-radius: 14px; }
+.kpi { background: var(--glass-tile); border-color: var(--glass-line); border-radius: 10px; box-shadow: 0 2px 10px rgba(11, 60, 66, .06); }
+.kpi.g { background: color-mix(in srgb, var(--ok-soft) 84%, transparent); } .kpi.a { background: color-mix(in srgb, var(--warn-soft) 84%, transparent); } .kpi.r { background: color-mix(in srgb, var(--crit-soft) 84%, transparent); }
+nav.tabs button:not([aria-selected="true"]), .jump button { background: var(--glass-tile); border-color: var(--glass-line); }
+.tbl-wrap { background: var(--glass-strong); border-color: var(--glass-line); }
+.btn.ghost { background: var(--glass-tile); } .band .btn.ghost { background: transparent; }
+input, select, textarea { background: color-mix(in srgb, var(--surface) 82%, transparent); }
+#v-dash .group-label:not(.sub), #v-kpi .group-label:not(.sub) { background: color-mix(in srgb, var(--accent-soft) 80%, transparent); }
+.has-photo .wrap { --muted: #2c464c; } @media (prefers-color-scheme: dark) { :root.has-photo:not([data-theme="light"]) .wrap { --muted: #a9c6c3; } }
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; } .bg-card { display: flex; flex-direction: column; gap: 6px; }
+.bg-prev { height: 96px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(150deg, var(--g1), var(--g2) 45%, var(--g3)) center / cover; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ink); } .bg-prev span { background: var(--glass-strong); border-radius: 9px; padding: 2px 8px; }
+@media (prefers-reduced-transparency: reduce) { body::before { display: none; } html { background: var(--bg); } .panel, .kpi, .tbl-wrap, dialog { background: var(--surface); } }
+@media print { html { background: #fff; } body::before { display: none; } .panel, .kpi, .tbl-wrap { background: #fff; box-shadow: none; } }
 </style>
 </head>
 <body>
@@ -2513,6 +2544,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       '<p class="small muted" style="margin-top:0"><b>View</b> shows the tab; <b>Edit</b> also lets the role add and change records there (Edit includes View). Dashboard and Station KPI are reports, so they only have View. Changes apply when each person\'s page next refreshes (within 3 minutes, or at once with Refresh).</p>' +
       '<div class="tbl-wrap" id="permT"></div><p class="small" id="permMsg" style="margin:8px 0 0"></p></div>' +
       '<div class="panel" id="okrAccP" style="margin-top:16px" hidden></div>' +
+      '<div class="panel" id="bgP" style="margin-top:16px"></div>' +
       '<div class="panel" style="margin-top:16px"><div class="section-title"><h3 style="margin:0"><i class="ti ti-folders"></i> Document folders &amp; backup Drive</h3><div class="inrow"><button class="btn ghost" type="button" id="btnFolders">Create station folders</button><button class="btn ghost" type="button" id="btnDocSync">Copy to backup Drive now</button></div></div>' +
       '<p class="small muted" style="margin-top:0">Files are filed under <b>Documentation</b> next to the Sheet: <b>01. Request and Approval</b> (station documents), <b>02. Bills and Invoices</b> (bill and expense attachments) and <b>03. Maintenance Log</b> (approved maintenance PDFs), one folder per station. Each file is also copied to the backup Drive folder set in Settings &gt; General &gt; <b>Backup Drive folder</b>, and anything missing is copied again every night.</p><p class="small" id="docMsg" style="margin:0"></p></div>' +
       '<div class="grid2" style="margin-top:16px"><div class="panel"><h3>Data safety</h3><p style="margin-top:0">Last backup: <b>' + (lb ? esc(fDT(lb.at)) + "</b> — " + esc(lb.name) : "none yet</b>") + "</p>" +
@@ -2544,7 +2576,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     simpleTable("tIT", ["Incident type"], c.incTypes.map(function (x) { return [esc(x)]; }), 9);
     USERS = null; drawUsers();
     $("btnAddUser").onclick = function () { openUser(null); };
-    permsUI(); okrAccessUI();
+    permsUI(); okrAccessUI(); bgUI();
     var bb = $("btnBackup");
     var runDoc = function (btn, action, label) { btn.disabled = true; $("docMsg").textContent = label + "…"; api({ action: action }).then(function (j) { btn.disabled = false;
         var b = j.backup || j; $("docMsg").textContent = (action === "setupFolders" ? j.created + " station folder(s) created. " : "") + (b.skipped ? b.message : b.ok === false ? "Backup: " + b.message : "Backup Drive: " + n0(b.copied || 0) + " file(s) and " + n0(b.folders || 0) + " folder(s) copied."); })
@@ -3633,6 +3665,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   /* ---------- Station control: everything about one station on one page ---------- */
   var SC = { id: "", q: "", span: "6m", multi: [], view: "one", part: "perf" };
+  var SM_PC = { "VET-owned": "#e9650c", "Franchised (PNP)": "#6b5ca5", "HSP": "#0f766e", "": "#667085" };   // station map: VET-owned = the orange of the logo
   var SC_GC = { "VET-owned": "#0f766e", "Franchised (PNP)": "#6b5ca5", "HSP": "#b26a00", "": "#667085" };
   function staffById(id) { return (S.data.staff || []).filter(function (m) { return m.id === id; })[0]; }
   function staffChanges(m) { return (S.data.staffchg || []).filter(function (c) { return active(c) && c.staff === m.id; }).sort(function (a, b) { return a.effective < b.effective ? -1 : a.effective > b.effective ? 1 : (a.created < b.created ? -1 : 1); }); }
@@ -3853,7 +3886,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var nPick = SC.multi.length;
     var pickBar = nPick ? '<div class="sc-pickbar"><b>' + nPick + "</b> selected" + (nPick > 1 ? '<button class="btn" type="button" id="scGrpGo"' + (SC.view === "group" ? " disabled" : "") + '><i class="ti ti-layout-grid"></i> View group</button>' : '<span class="muted">· tick one more to compare</span>') + '<button class="btn ghost" type="button" id="scGrpClr">Clear</button></div>' : '<p class="small muted" style="margin:2px 2px 0">Tick stations (or a whole group) to see them together.</p>';
     el.innerHTML = '<div class="sc-wrap"><div class="panel sc-list noprint">' + (S.role === "admin" ? '<button class="btn" type="button" id="scNew" style="width:100%;margin-bottom:8px">+ Add station</button>' : "") + '<input type="search" id="scQ" placeholder="Search stations…" value="' + esc(SC.q) + '">' +
-      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '"><i class="ti ti-category"></i> Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> Route (NR)</button></div>' + pickBar + (lh || '<p class="muted">No match.</p>') + '</div><div class="sc-main"><div class="panel noprint" id="scMap"></div><div id="scBody"></div></div></div>';
+      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '"><i class="ti ti-category"></i> Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> Route (NR)</button></div>' + pickBar + (lh || '<p class="muted">No match.</p>') + '</div><div class="sc-main"><div id="scTabs"></div><div class="sc-top"><div class="panel noprint" id="scMap"></div><div id="scInfo"></div></div><div id="scBody"></div></div></div>';
     if ($("scNew")) $("scNew").onclick = function () { openRecord("station", null); };
     el.querySelectorAll("[data-grp]").forEach(function (b) { b.onclick = function () { SC.group = b.getAttribute("data-grp"); renderStCtl(); }; });
     $("scQ").oninput = function () { SC.q = this.value; var pos = this.selectionStart; renderStCtl(); var i = $("scQ"); i.focus(); i.setSelectionRange(pos, pos); };
@@ -3938,7 +3971,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     else if (all && SC.group === "nr") { var seen = {}; pins.forEach(function (p) { nrs(p.s).forEach(function (r) { (seen[r] = seen[r] || []).push(p); }); }); Object.keys(seen).sort().forEach(function (r) { if (seen[r].length > 1) roads.push({ nr: r, pins: seen[r] }); }); }
     box.innerHTML = '<div class="section-title" style="margin:' + (shut ? "0" : "0 0 8px") + '"><h3 style="margin:0"><i class="ti ti-map-pin"></i> ' + (all ? "All stations" : group ? pins.length + " selected stations" : "Location · " + esc(list[0] ? list[0].short : "")) + '</h3><div class="inrow">' + (shut ? "" : '<button type="button" class="btn ghost small" id="scMapAll">' + (all ? "Show selected only" : "Show all stations") + "</button>") + '<button type="button" class="btn ghost small" id="scMapFold" aria-expanded="' + !shut + '"><i class="ti ti-chevron-' + (shut ? "down" : "up") + '"></i> ' + (shut ? "Show map" : "Hide map") + "</button></div></div>" + (shut ? "" :
       (pins.length ? '<div id="scMapBox"' + (pins.length === 1 ? ' class="one"' : "") + "></div>" : "") +
-      (pins.length > 1 ? '<div class="small muted sm-key">' + Object.keys(types).map(function (t) { return "<span><i style=\"background:" + (SC_GC[t] || "#667085") + '"></i>' + esc(t) + "</span>"; }).join("") + (roads.length ? '<span><i style="background:#f59e0b;border-radius:2px;width:18px;height:6px"></i>' + esc(roads.map(function (r) { return r.nr; }).join(", ")) + "</span>" : "") + "</div>" : "") +
+      (pins.length > 1 ? '<div class="small muted sm-key">' + Object.keys(types).map(function (t) { return "<span><i style=\"background:" + (SM_PC[t] || "#667085") + '"></i>' + esc(t) + "</span>"; }).join("") + (roads.length ? '<span><i style="background:#f59e0b;border-radius:2px;width:18px;height:6px"></i>' + esc(roads.map(function (r) { return r.nr; }).join(", ")) + "</span>" : "") + "</div>" : "") +
       (nTot ? '<p class="small muted" style="margin:6px 0 0">Number in each pin = rank by average daily revenue, ' + fDate(RK.from) + " – " + fDate(RK.to) + " (1 = highest of " + nTot + " stations).</p>" : "") +
       (none.length ? '<p class="small" style="margin:8px 0 0;color:var(--warn)">No location yet: ' + esc(none.map(function (s) { return s.short; }).join(", ")) + "</p>" : ""));
     $("scMapFold").onclick = function () { try { localStorage.setItem("dor.fold.scMap", shut ? "1" : "0"); } catch (e) {} SC.mapShut = !shut; drawScMap(); };
@@ -3951,7 +3984,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     pins.forEach(function (p) {
       var s = p.s, at = p.l.lat.toFixed(6) + "," + p.l.lng.toFixed(6);
       var rk = RK.by[s.id];
-      var mk = L.marker([p.l.lat, p.l.lng], { title: s.short + (rk ? " · rank " + rk.n : ""), alt: s.short, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], popupAnchor: [0, -28], tooltipAnchor: [13, -17], html: '<div class="sm-pin' + (moveMap && pins.length > 1 ? ' drop" style="--dl:' + (p.dl = Math.min(1.2, ((rk ? rk.n : nTot + 1) - 1) * (1.2 / Math.max(1, nTot)))).toFixed(2) + "s;" : '" style="') + "--pc:" + (SC_GC[typeGroup(s.type)] || "#667085") + '"><b>' + (rk ? rk.n : "–") + "</b></div>" }) }).addTo(m);
+      var mk = L.marker([p.l.lat, p.l.lng], { title: s.short + (rk ? " · rank " + rk.n : ""), alt: s.short, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], popupAnchor: [0, -28], tooltipAnchor: [13, -17], html: '<div class="sm-pin' + (moveMap && pins.length > 1 ? ' drop" style="--dl:' + (p.dl = Math.min(1.2, ((rk ? rk.n : nTot + 1) - 1) * (1.2 / Math.max(1, nTot)))).toFixed(2) + "s;" : '" style="') + "--pc:" + (SM_PC[typeGroup(s.type)] || "#667085") + '"><b>' + (rk ? rk.n : "–") + "</b></div>" }) }).addTo(m);
       mk.bindPopup("<b>" + esc(s.name) + "</b><br>" + esc(s.id) + " · " + esc(s.type) + "<br>" + (rk ? "Daily revenue rank <b>#" + rk.n + "</b> of " + nTot + " · avg $" + n0(rk.v) + "/day<br>" : "No sales in the last 7 days<br>") + at.replace(",", ", ") + '<br><a class="dir" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + at + '">Directions</a>', { maxWidth: 240 });
       if (pins.length > 1 && pins.length <= 12) mk.bindTooltip(esc(s.short), { permanent: true, direction: "right" });
     });
@@ -4226,10 +4259,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var parts = [["perf", "Performance", "ti-activity", can("stperf")], ["docs", "Documents", "ti-file-certificate", can("stdocs")], ["staff", "Staff", "ti-users", can("staff")]].filter(function (p) { return p[3]; });
     if (!parts.some(function (p) { return p[0] === SC.part; })) SC.part = parts.length ? parts[0][0] : "";
     var tabs = parts.length ? '<div class="sc-seg sc-parts noprint">' + parts.map(function (p) { return '<button type="button" data-part="' + p[0] + '" aria-selected="' + (SC.part === p[0]) + '"><i class="ti ' + p[2] + '"></i> ' + p[1] + "</button>"; }).join("") + "</div>" : "";
-    if (SC.part !== "perf") { body.innerHTML = head + tabs + (can("stperf") ? "" : '<div class="sc-grid" style="margin-top:14px">' + equip + "</div>") + (SC.part === "docs" ? docsHtml : SC.part === "staff" ? staffHtml : '<p class="muted">Your role has no station parts to show.</p>'); }
-    else body.innerHTML = head + tabs + '<div class="sc-grid" style="margin-top:14px">' + equip + '<div class="panel" id="scPerf"><h3><i class="ti ti-activity"></i> Performance</h3><p class="muted">Loading…</p></div>' + comm + '<div class="panel" id="scComp"><h3><i class="ti ti-shield-check"></i> Compliance &amp; open issues</h3><p class="muted">Loading…</p></div>' +
+    $("scTabs").innerHTML = tabs; $("scInfo").innerHTML = head;
+    if (SC.part !== "perf") { body.innerHTML = (can("stperf") ? "" : '<div class="sc-grid" style="margin-top:14px">' + equip + "</div>") + (SC.part === "docs" ? docsHtml : SC.part === "staff" ? staffHtml : '<p class="muted">Your role has no station parts to show.</p>'); }
+    else body.innerHTML = '<div class="sc-grid" style="margin-top:14px">' + equip + '<div class="panel" id="scPerf"><h3><i class="ti ti-activity"></i> Performance</h3><p class="muted">Loading…</p></div>' + comm + '<div class="panel" id="scComp"><h3><i class="ti ti-shield-check"></i> Compliance &amp; open issues</h3><p class="muted">Loading…</p></div>' +
       '<div class="panel sc-trend" id="scTrend"><div class="section-title" style="margin:0"><h3 style="margin:0" id="scTrendH"><i class="ti ti-chart-line"></i> ' + (SC.span === "7d" ? "Sales — last week, day by day" : "Sales — last 6 months") + '</h3><div class="sc-seg noprint" style="margin:0"><span class="small muted">Show</span><button type="button" data-span="7d" aria-selected="' + (SC.span === "7d") + '">Last week</button><button type="button" data-span="6m" aria-selected="' + (SC.span !== "7d") + '">Last 6 months</button></div></div><div class="sc-chart"><canvas id="scTrendC" aria-label="Monthly revenue of this station, last 6 months"></canvas></div><p class="small muted" id="scTrendN" style="margin:8px 0 0">Loading…</p></div></div>';
-    body.querySelectorAll("[data-part]").forEach(function (b) { b.onclick = function () { SC.part = b.getAttribute("data-part"); drawStCtl(); }; });
+    $("scTabs").querySelectorAll("[data-part]").forEach(function (b) { b.onclick = function () { SC.part = b.getAttribute("data-part"); drawStCtl(); }; });
     $("scPrint").onclick = function () { window.print(); };
     if ($("scEdit")) $("scEdit").onclick = function () { openRecord("station", s.id); };
     var newDoc = function () { openRecord("stdocs", null); var f = $("formRec"); if (f.elements.station) f.elements.station.value = s.id; };
@@ -6678,6 +6712,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     ["dash", "stctl", "faults", "cmp", "incidents", "nonsys", "caps", "kpiw", "audit", "tech", "inputs", "acct", "import", "audlog", "admin"].forEach(function (x) { $("v-" + x).hidden = x !== (v === "complaints" ? "cmp" : v === "kpi" ? "kpiw" : v === "dailysale" ? "acct" : v); });
     $("acSub").hidden = v === "dailysale";
     drawGroups();
+    bgApply();
     if (!S.data) return;
     if (v === "dash") renderDash();
     else if (v === "stctl") renderStCtl();
@@ -6692,6 +6727,67 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     else if (v === "audit") renderAudits();
     else if (v === "tech") renderTech();
     else if (v === "import") $("impManagerOnly").hidden = canEdit("import");
+  }
+
+  /* ---- background photo per tab. Kept on the server (small, already softened) so everyone sees the same one; this device keeps a copy.
+     A tab without its own photo uses the "All tabs" photo, else the plain soft background. ---- */
+  var BG = { v: {}, img: {} };
+  function bgApply() {
+    var g = grpOf(S.view).id, im = S.data ? BG.img[g] || BG.img.all : "", r = document.documentElement;
+    if (im) r.style.setProperty("--bg-photo", 'url("' + im + '")'); else r.style.removeProperty("--bg-photo");
+    r.classList.toggle("has-photo", !!im);
+  }
+  function bgLoad(v) {
+    BG.v = v;
+    Object.keys(BG.img).forEach(function (k) { if (!v[k]) delete BG.img[k]; });
+    return Promise.all(Object.keys(v).map(function (k) {
+      return idbGet("bg:" + k).then(function (c) { if (c && c.v === v[k]) { BG.img[k] = c.img; return null; } return k; });
+    })).then(function (need) {
+      need = need.filter(Boolean); bgApply();
+      if (!need.length) return;
+      return api({ action: "bgGet", tabs: need }).then(function (j) {
+        Object.keys(j.bgs || {}).forEach(function (k) { BG.img[k] = j.bgs[k]; idbPut("bg:" + k, { v: v[k], img: j.bgs[k] }); });
+        bgApply(); bgUI();
+      });
+    }).catch(function () {});   // only decoration: never stop the page for it
+  }
+  /* shrink and soften in the browser: the photo is shown blurred, so a small copy looks the same and loads at once */
+  function bgShrink(file) {
+    return new Promise(function (ok, no) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onerror = function () { URL.revokeObjectURL(u); no("That file is not a photo this browser can open. Use a JPG or PNG."); };
+      im.onload = function () {
+        var w = Math.min(640, im.naturalWidth), h = Math.round(w * im.naturalHeight / im.naturalWidth), c = document.createElement("canvas"), out = "";
+        c.width = w; c.height = Math.min(h, w); var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, c.height);
+        try { x.filter = "blur(2px)"; } catch (e) {}
+        x.drawImage(im, 0, (c.height - h) / 2, w, h); URL.revokeObjectURL(u);
+        for (var q = 0.7; q > 0.15; q -= 0.1) { out = c.toDataURL("image/jpeg", q); if (out.length <= 44000) return ok(out); }
+        no("This photo could not be made small enough. Try another one.");
+      };
+      im.src = u;
+    });
+  }
+  function bgUI() {
+    var el = $("bgP"); if (!el) return;
+    if (S.role !== "admin") { el.hidden = true; return; }
+    var list = [{ id: "all", l: "All tabs" }].concat(GROUPS);
+    el.innerHTML = '<h3 style="margin:0 0 4px"><i class="ti ti-photo"></i> Background photos</h3><p class="small muted" style="margin:0 0 10px">Choose a photo for each tab. It is shown blurred behind the page, to everyone who uses the site. A tab without its own photo uses the \u201cAll tabs\u201d one.</p><div class="bg-grid">' +
+      list.map(function (g) {
+        var im = BG.img[g.id], shared = !im && g.id !== "all" && BG.img.all;
+        return '<div class="bg-card"><div class="bg-prev"' + (im || shared ? ' style="background-image:url(&quot;' + (im || shared) + '&quot;)"' : "") + ">" + (im ? "" : "<span>" + (shared ? "Uses All tabs" : "No photo") + "</span>") + "</div><b>" + g.l + '</b><div class="inrow"><label class="btn ghost small">' + (im ? "Change" : "Choose photo") + '<input type="file" accept="image/*" data-bgin="' + g.id + '" hidden></label>' + (im ? '<button type="button" class="btn ghost small" data-bgdel="' + g.id + '">Remove</button>' : "") + "</div></div>";
+      }).join("") + '</div><p class="small" id="bgMsg" style="margin:8px 0 0"></p>';
+    var save = function (id, img) {
+      $("bgMsg").textContent = "Saving…";
+      return api({ action: "bgSave", tab: id, img: img }).then(function (j) {
+        BG.v = j.bgv || {}; if (img) { BG.img[id] = img; idbPut("bg:" + id, { v: BG.v[id], img: img }); } else delete BG.img[id];
+        bgApply(); bgUI(); $("bgMsg").textContent = img ? "Saved. Others see it the next time their page loads." : "Photo removed.";
+      });
+    };
+    el.querySelectorAll("[data-bgin]").forEach(function (i) { i.onchange = function () {
+      var f = i.files && i.files[0]; if (!f) return; $("bgMsg").textContent = "Preparing the photo…";
+      bgShrink(f).then(function (img) { return save(i.getAttribute("data-bgin"), img); }).catch(function (e) { $("bgMsg").textContent = typeof e === "string" ? e : ""; if (typeof e !== "string") handleError(e, "Saving the background"); });
+    }; });
+    el.querySelectorAll("[data-bgdel]").forEach(function (b) { b.onclick = function () { b.disabled = true; save(b.getAttribute("data-bgdel"), "").catch(function (e) { b.disabled = false; $("bgMsg").textContent = ""; handleError(e, "Removing the background"); }); }; });
   }
 
   /* ---- two-level menu: sections (top row) and their pages (second row) ---- */
@@ -6757,6 +6853,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       $("whoName").textContent = S.user;
       $("whoRole").textContent = roleLabel(S.role); $("whoRole").hidden = false;
       document.querySelectorAll("#tabs [data-need]").forEach(function (b) { b.hidden = !can(b.getAttribute("data-need")); });
+      bgLoad(j.bgv || {});
       S.okrCan = !!j.okr; $("kpOkrBtn").hidden = !j.okr; if (!j.okr) { OK.data = null; OK.loaded = false; if (S.kpSub === "okr") S.kpSub = "kpi"; }
       drawGroups();
       if (document.querySelector('#tabs [data-v="' + S.view + '"]').hidden) { var first = document.querySelector("#tabs [data-v]:not([hidden])"); S.view = first ? first.getAttribute("data-v") : "dash"; }
