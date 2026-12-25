@@ -3832,6 +3832,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   function renderStCtl() {
     var el = $("v-stctl"), list = S.data.stations.slice();
+    var oldList = el.querySelector(".sc-list"), keepTop = oldList ? oldList.scrollTop : null, keepY = window.scrollY;   // redraws keep the list where it was
     if (!SC.id || !S.cfg.stById[SC.id]) SC.id = list.length ? list[0].id : "";
     var q = SC.q.toLowerCase(), byRoad = SC.group === "nr";
     var nrsOf = function (s) { return s.nr ? s.nr.split(", ") : []; };
@@ -3865,6 +3866,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if ($("scGrpClr")) $("scGrpClr").onclick = function () { SC.multi = []; SC.view = "one"; renderStCtl(); };
     if (SC.view === "group" && SC.multi.length > 1) drawScGroup(); else drawStCtl();
     drawScMap();
+    if (keepTop !== null) { var nl = el.querySelector(".sc-list"); if (nl) nl.scrollTop = keepTop; if (Math.abs(window.scrollY - keepY) > 1) window.scrollTo(window.scrollX, keepY); }
   }
   /* Station map: positions come from Latitude / Longitude on the Stations tab (Edit station > Location) */
   function stLoc(s) {
@@ -3928,10 +3930,11 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var list = all ? S.data.stations : (group ? SC.multi : [SC.id]).map(function (id) { return S.cfg.stById[id]; }).filter(Boolean);
     var pins = [], none = []; list.forEach(function (s) { var l = stLoc(s); if (l) pins.push({ s: s, l: l }); else none.push(s); });
     var types = {}; pins.forEach(function (p) { types[typeGroup(p.s.type)] = 1; });
-    var RK = scRank(), nTot = RK.list.length;
+    var RK = scRank(), nTot = RK.list.length, moveMap = Date.now() < MO.until && !MO.calm;
     // roads to highlight: the national road shared by the selected stations, or every road when all stations are shown grouped by route
     var nrs = function (s) { return s.nr ? String(s.nr).split(", ").filter(String) : []; }, roads = [];
-    if (pins.length > 1 && !all) { var common = nrs(pins[0].s).filter(function (r) { return pins.every(function (p) { return nrs(p.s).indexOf(r) >= 0; }); }); if (common.length) roads.push({ nr: common[0], pins: pins }); }
+    if (pins.length > 1 && !all && SC.group === "nr") { var by = {}; pins.forEach(function (p) { nrs(p.s).forEach(function (r) { (by[r] = by[r] || []).push(p); }); }); Object.keys(by).sort(function (a, b) { return (parseInt(a.slice(2), 10) - parseInt(b.slice(2), 10)) || (a < b ? -1 : 1); }).forEach(function (r) { if (by[r].length > 1) roads.push({ nr: r, pins: by[r] }); }); }
+    else if (pins.length > 1 && !all) { var common = nrs(pins[0].s).filter(function (r) { return pins.every(function (p) { return nrs(p.s).indexOf(r) >= 0; }); }); if (common.length) roads.push({ nr: common[0], pins: pins }); }
     else if (all && SC.group === "nr") { var seen = {}; pins.forEach(function (p) { nrs(p.s).forEach(function (r) { (seen[r] = seen[r] || []).push(p); }); }); Object.keys(seen).sort().forEach(function (r) { if (seen[r].length > 1) roads.push({ nr: r, pins: seen[r] }); }); }
     box.innerHTML = '<div class="section-title" style="margin:' + (shut ? "0" : "0 0 8px") + '"><h3 style="margin:0"><i class="ti ti-map-pin"></i> ' + (all ? "All stations" : group ? pins.length + " selected stations" : "Location · " + esc(list[0] ? list[0].short : "")) + '</h3><div class="inrow">' + (shut ? "" : '<button type="button" class="btn ghost small" id="scMapAll">' + (all ? "Show selected only" : "Show all stations") + "</button>") + '<button type="button" class="btn ghost small" id="scMapFold" aria-expanded="' + !shut + '"><i class="ti ti-chevron-' + (shut ? "down" : "up") + '"></i> ' + (shut ? "Show map" : "Hide map") + "</button></div></div>" + (shut ? "" :
       (pins.length ? '<div id="scMapBox"' + (pins.length === 1 ? ' class="one"' : "") + "></div>" : "") +
@@ -3948,7 +3951,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     pins.forEach(function (p) {
       var s = p.s, at = p.l.lat.toFixed(6) + "," + p.l.lng.toFixed(6);
       var rk = RK.by[s.id];
-      var mk = L.marker([p.l.lat, p.l.lng], { title: s.short + (rk ? " · rank " + rk.n : ""), alt: s.short, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], popupAnchor: [0, -28], tooltipAnchor: [13, -17], html: '<div class="sm-pin' + (roads.length ? ' drop" style="--dl:' + (p.dl = Math.min(1.2, ((rk ? rk.n : nTot + 1) - 1) * (1.2 / Math.max(1, nTot)))).toFixed(2) + "s;" : '" style="') + "--pc:" + (SC_GC[typeGroup(s.type)] || "#667085") + '"><b>' + (rk ? rk.n : "–") + "</b></div>" }) }).addTo(m);
+      var mk = L.marker([p.l.lat, p.l.lng], { title: s.short + (rk ? " · rank " + rk.n : ""), alt: s.short, icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 31], popupAnchor: [0, -28], tooltipAnchor: [13, -17], html: '<div class="sm-pin' + (moveMap && pins.length > 1 ? ' drop" style="--dl:' + (p.dl = Math.min(1.2, ((rk ? rk.n : nTot + 1) - 1) * (1.2 / Math.max(1, nTot)))).toFixed(2) + "s;" : '" style="') + "--pc:" + (SC_GC[typeGroup(s.type)] || "#667085") + '"><b>' + (rk ? rk.n : "–") + "</b></div>" }) }).addTo(m);
       mk.bindPopup("<b>" + esc(s.name) + "</b><br>" + esc(s.id) + " · " + esc(s.type) + "<br>" + (rk ? "Daily revenue rank <b>#" + rk.n + "</b> of " + nTot + " · avg $" + n0(rk.v) + "/day<br>" : "No sales in the last 7 days<br>") + at.replace(",", ", ") + '<br><a class="dir" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + at + '">Directions</a>', { maxWidth: 240 });
       if (pins.length > 1 && pins.length <= 12) mk.bindTooltip(esc(s.short), { permanent: true, direction: "right" });
     });
@@ -3959,7 +3962,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         if (SC.map !== m) return;   // the map was redrawn meanwhile
         var casing = L.polyline(line, { color: "#ffffff", weight: 11, opacity: 0.95, interactive: false }).addTo(m);
         var pl = L.polyline(line, { color: "#f59e0b", weight: 6, opacity: 0.95 }).addTo(m);
-        var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var calm = !moveMap;
         var tip = function () { pl.bindTooltip(esc(rd.nr), { permanent: true, direction: "center", className: "sm-road" + (calm ? "" : " show") }); };
         if (calm) tip();
         else {
@@ -6659,7 +6662,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   (function () {
     var ARM_IDS = ["fPreset", "fFrom", "fTo", "fCompare", "fStation", "fCmpFrom", "fCmpTo", "kpiType", "kpiKey", "kpiSt"];
-    document.addEventListener("click", function (ev) { if (ev.target.closest("#grpTabs button, #tabs button, [data-sub], .sc-item, [data-grp]")) moArm(); }, true);
+    document.addEventListener("click", function (ev) { if (ev.target.closest("#grpTabs button, #tabs button, [data-sub], .sc-item, [data-grp], [data-pick], [data-pickgrp], #scGrpGo, #scGrpClr, #scMapAll")) moArm(); }, true);
     document.addEventListener("change", function (ev) { if (ev.target && ARM_IDS.indexOf(ev.target.id) >= 0) moArm(); }, true);
     if (MO.calm || !window.MutationObserver) return;
     new MutationObserver(function (list) {
