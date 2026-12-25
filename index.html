@@ -424,6 +424,11 @@ details.calc > summary::-webkit-details-marker { display: none; } details.calc p
   .hscroll::after, .jump, .fsum { display: none !important; }
   details.calc { display: none; }
 }
+/* ---- v2.3: My OKR ---- */
+.okr-t td { vertical-align: top; } .okr-t tr.okr-obj td { background: var(--accent-soft); color: var(--accent); }
+.okr-ach { min-width: 150px; } .okr-in { width: 86px; } .okr-live { font-size: 12px; margin-top: 4px; line-height: 1.35; } .okr-live > span:first-child { font-weight: 600; color: var(--accent); }
+.okr-live .muted { display: block; } .okr-live .btn.small { margin-top: 3px; }
+.okr-share { display: flex; flex-wrap: wrap; gap: 8px 22px; } .okr-share label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; cursor: pointer; } .okr-share input { width: auto; min-height: 0; margin: 0; }
 /* ---- v2.2: clearer section headers, daily averages, charger-rating warning ---- */
 #v-dash .group-label, #v-kpi .group-label { margin: 22px 0 10px; padding: 9px 12px; font-size: 13px; letter-spacing: .07em; color: var(--accent); background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; }
 #v-dash .group-label .ti, #v-kpi .group-label .ti { font-size: 17px; }
@@ -586,8 +591,9 @@ body.printing-dash .group-label { background: none !important; border-left-width
     <nav class="sub noprint" id="kpSub">
       <button type="button" data-sub="kpi" aria-selected="true"><i class="ti ti-chart-bar"></i> KPI scorecard</button>
       <button type="button" data-sub="targets"><i class="ti ti-target-arrow"></i> Sales targets</button>
+      <button type="button" data-sub="okr" id="kpOkrBtn" hidden><i class="ti ti-lock"></i> My OKR</button>
     </nav>
-    <section id="v-kpi"></section><section id="v-targets" hidden></section>
+    <section id="v-kpi"></section><section id="v-targets" hidden></section><section id="v-okr" hidden></section>
   </section>
   <section id="v-audit" hidden></section>
   <section id="v-tech" hidden></section>
@@ -1757,6 +1763,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       (kind === "customers" ? "" : '<label class="f"><span>From</span><input type="date" data-lf="from"></label><label class="f"><span>To</span><input type="date" data-lf="to"></label>') +
       '<label class="f grow"><span>Search</span><input type="search" data-lf="q" placeholder="' + (kind === "customers" ? "Name, category, phone…" : "ID, charger, description, people…") + '"></label>' + (kind === "caps" ? '<button class="btn ghost" type="button" id="capX" style="align-self:end"><i class="ti ti-file-spreadsheet"></i> Audits + CAP (.xlsx)</button>' : "") + "</div>" +
       '<p class="small muted" data-count style="margin:8px 0"></p><div class="tbl-wrap" data-list></div>';
+    if (kind === "csat") {
+      var cs = S.data.csatSync, ip = el.querySelector("p.muted");
+      if (ip) ip.insertAdjacentHTML("afterend", '<div class="notice" style="margin:-4px 0 10px;background:var(--accent-soft);border-color:var(--line)"><i class="ti ti-refresh"></i> New answers from the station survey forms (Drive › 02. Survey) are added here every night at about 1 am, one record per station and day; satisfied = average rating 4 or more. ' +
+        (cs ? "Last run " + esc(cs.at) + ": " + n0(cs.added) + " record" + (cs.added === 1 ? "" : "s") + " added from " + n0(cs.responses) + " new answer" + (cs.responses === 1 ? "" : "s") + (cs.unmatched && cs.unmatched.length ? ' · <b>not matched to a station:</b> ' + esc(cs.unmatched.join(", ")) : "") + "." : "It has not run yet.") +
+        (S.role === "admin" ? ' <button type="button" class="btn ghost small" id="csatRun">Check the forms now</button>' : "") + "</div>");
+      if ($("csatRun")) $("csatRun").onclick = function () { var b = this; b.disabled = true; b.textContent = "Checking…"; api({ action: "csatSync" }).then(function (j) { notice(esc(j.added && j.added.length ? "Added " + j.added.join(", ") + " from the survey forms." : "No new survey answers since the last check."), "ok"); return loadAll({ fresh: true }); }).catch(function (e) { handleError(e, "Survey sync"); }).then(function () { b.disabled = false; b.textContent = "Check the forms now"; }); };
+    }
     if (kind === "bills") el.innerHTML = el.innerHTML.replace('<div class="panel tools noprint">', '<div data-paysoon></div><div id="billChk"></div><details class="fold" id="foldBills"' + (foldOpen("foldBills") ? " open" : "") + '><summary class="section-title" style="margin:0 0 8px"><h3>Bill list</h3><span class="fold-sum" id="foldBillsSum"></span></summary><div class="panel tools noprint">')
       .replace('<div class="tbl-wrap" data-list=""></div>', '<div class="tbl-wrap" data-list=""></div></details>');
     else if (PAY_AREA[kind]) el.innerHTML = el.innerHTML.replace('<div class="panel tools noprint">', '<div data-paysoon></div><div class="panel tools noprint">');
@@ -2492,6 +2505,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       '<div class="panel" id="permP" style="margin-top:16px"><div class="section-title"><h3 style="margin:0"><i class="ti ti-lock-access"></i> Roles &amp; permissions</h3><div class="inrow"><button class="btn ghost" type="button" id="permAdd"><i class="ti ti-plus"></i> Add role</button><button class="btn ghost" type="button" id="permReset">Undo changes</button><button class="btn" type="button" id="permSave">Save permissions</button></div></div>' +
       '<p class="small muted" style="margin-top:0"><b>View</b> shows the tab; <b>Edit</b> also lets the role add and change records there (Edit includes View). Dashboard and Station KPI are reports, so they only have View. Changes apply when each person\'s page next refreshes (within 3 minutes, or at once with Refresh).</p>' +
       '<div class="tbl-wrap" id="permT"></div><p class="small" id="permMsg" style="margin:8px 0 0"></p></div>' +
+      '<div class="panel" id="okrAccP" style="margin-top:16px" hidden></div>' +
       '<div class="panel" style="margin-top:16px"><div class="section-title"><h3 style="margin:0"><i class="ti ti-folders"></i> Document folders &amp; backup Drive</h3><div class="inrow"><button class="btn ghost" type="button" id="btnFolders">Create station folders</button><button class="btn ghost" type="button" id="btnDocSync">Copy to backup Drive now</button></div></div>' +
       '<p class="small muted" style="margin-top:0">Files are filed under <b>Documentation</b> next to the Sheet: <b>01. Request and Approval</b> (station documents), <b>02. Bills and Invoices</b> (bill and expense attachments) and <b>03. Maintenance Log</b> (approved maintenance PDFs), one folder per station. Each file is also copied to the backup Drive folder set in Settings &gt; General &gt; <b>Backup Drive folder</b>, and anything missing is copied again every night.</p><p class="small" id="docMsg" style="margin:0"></p></div>' +
       '<div class="grid2" style="margin-top:16px"><div class="panel"><h3>Data safety</h3><p style="margin-top:0">Last backup: <b>' + (lb ? esc(fDT(lb.at)) + "</b> — " + esc(lb.name) : "none yet</b>") + "</p>" +
@@ -2523,7 +2537,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     simpleTable("tIT", ["Incident type"], c.incTypes.map(function (x) { return [esc(x)]; }), 9);
     USERS = null; drawUsers();
     $("btnAddUser").onclick = function () { openUser(null); };
-    permsUI();
+    permsUI(); okrAccessUI();
     var bb = $("btnBackup");
     var runDoc = function (btn, action, label) { btn.disabled = true; $("docMsg").textContent = label + "…"; api({ action: action }).then(function (j) { btn.disabled = false;
         var b = j.backup || j; $("docMsg").textContent = (action === "setupFolders" ? j.created + " station folder(s) created. " : "") + (b.skipped ? b.message : b.ok === false ? "Backup: " + b.message : "Backup Drive: " + n0(b.copied || 0) + " file(s) and " + n0(b.folders || 0) + " folder(s) copied."); })
@@ -2557,11 +2571,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
 
   /* ---------- extra record kinds (generic list + editor) ---------- */
   KINDS.bills = { label: "Electricity bill", plural: "Electricity bills", list: "bills", dateField: "month", group: "kpi",
-    intro: "One row per electricity bill (as in the payment log). Billing month = the month the bill belongs to. kWh billed feeds KPI C4 Energy loss; the amount replaces the system costing price in the operating margin for that month.",
+    intro: "One row per electricity bill (as in the payment log). Billing month = the month the bill belongs to. kWh billed feeds KPI C4 Energy loss; the amount replaces the system costing price in the operating margin for that month. Enter the meter read dates from the bill so energy loss compares the same days the supplier measured.",
     fields: [
       { k: "station", l: "Station", t: "station", req: 1 }, { k: "month", l: "Billing month", t: "month", req: 1 }, { k: "supplier", l: "Supplier", t: "text", hint: "e.g. EDC" },
       { k: "invoice", l: "Invoice no.", t: "text" }, { k: "invoiceDate", l: "Invoice date", t: "date" }, { k: "kwh", l: "kWh billed", t: "num", req: 1 },
       { k: "amount", l: "Amount (USD)", t: "num", req: 1 },
+      { k: "readFrom", l: "Meter read from", t: "date", hint: "The previous meter reading date printed on the bill" },
+      { k: "readTo", l: "Meter read to", t: "date", hint: "This bill's meter reading date. With both dates, energy loss uses the kWh delivered between them instead of the calendar month" },
       { k: "payStatus", l: "Payment status", t: "select", opts: function () { return ["Unpaid", "Paid"]; }, req: 1, get: function (r) { return payInfo("bills", r).paid ? "Paid" : "Unpaid"; } },
       { k: "due", l: "Due date", t: "date", hint: "Default: invoice date (or today) + Settings › Bill due (days)", when: function (g) { return g("payStatus") !== "Paid"; } },
       { k: "paidDate", l: "Paid date", t: "date", when: function (g) { return g("payStatus") === "Paid"; } }, { k: "payRef", l: "Payment reference", t: "text", hint: "Receipt / bank ref", when: function (g) { return g("payStatus") === "Paid"; } },
@@ -4381,11 +4397,168 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     XLSX.utils.book_append_sheet(wb, ws, "Expenses");
     xlSave(wb, "Operating_Expenses_" + D.from + "_to_" + D.to + ".xlsx");
   }
+  /* ---------------- My OKR — personal targets. The server returns them only to their owner and the users the owner adds;
+     nothing is cached in this browser. The owner types each quarter's achievement; live figures sit alongside to accept. ---------------- */
+  var OK = { data: null, loaded: false, owner: false, viewers: [], users: [], dirty: false };
+  function okrPctIn(v) { return v === "" || v === null || v === undefined || isNaN(v) ? "" : Math.round(v * 10000) / 100; }
+  function okrRowScore(r) { var a = [r.a4, r.a1].filter(function (v) { return v !== "" && v !== null && v !== undefined && !isNaN(v); }); return a.length ? (+r.wt || 0) * (a.reduce(function (x, y) { return x + +y; }, 0) / a.length) : 0; }
+  function okrBand(v) { return v >= 0.95 ? ["Exceeds", "g"] : v >= 0.8 ? ["Meets", "g"] : v >= 0.6 ? ["Partially meets", "a"] : ["Below expectations", "r"]; }
+  /* live figure for a key result in a quarter ("2026-Q4"); null when there is no data for that quarter yet */
+  function okrLive(rule, qk, tq) {
+    if (!rule || !rule.k || !S.data) return null;
+    var P = kpiRange("quarter", qk), sr = S.data.salesRange || {}, last = sr.last || "", to = last && last < P.to ? last : P.to, t = +rule[tq] || 0;
+    var ids = S.data.stations.map(function (s) { return s.id; }), khr = S.cfg.khrUsd || 4000, cap = function (v) { return Math.max(0, Math.min(1, v)); };
+    var nowQ = qOf(todayD());
+    if (to < P.from && rule.k !== "capOver") return null;
+    if (rule.k === "succ") { var n = calc(P.from, to, ids, Date.now()).net; if (!n || !n.sessions) return null; var v = 1 - (n.failed + n.canceled) / n.sessions; return { txt: pct(v, 1) + " success to " + fDate(to), ach: t ? cap(v / t) : null }; }
+    if (rule.k === "fault24") {
+      var F = (S.data.faults || []).filter(function (f) { return active(f) && f.start && f.start.slice(0, 10) >= P.from && f.start.slice(0, 10) <= P.to; });
+      if (!F.length) return null; var ok = F.filter(function (f) { return f.end && ms(f.end) - ms(f.start) <= 864e5; }).length, v1 = ok / F.length;
+      return { txt: ok + " of " + F.length + " faults back within 24 h (" + pct(v1, 0) + ")", ach: t ? cap(v1 / t) : null };
+    }
+    if (rule.k === "netSales") {
+      var R = calc(P.from, to, ids, Date.now()), rev = 0, tg = 0;
+      ids.forEach(function (id) { var s = S.cfg.stById[id], b = R.st[id]; if (b) rev += b.rev / khr; var f = s.opened && s.opened > P.from ? s.opened : P.from; if (f <= to) tg += targetUsd(id, f, to) || 0; });
+      if (!tg) return null; tg *= +rule.mul || 1;
+      return { txt: "$" + n0(rev) + " of $" + n0(tg) + " target to " + fDate(to) + " (" + pct(rev / tg, 0) + ")", ach: cap(rev / tg) };
+    }
+    if (rule.k === "st90") {
+      var shares = [], parts = [];
+      monthsBetween(P.from, P.to).forEach(function (m) {
+        var mf = m + "-01", mt = monthEnd(mf); if (mf > to) return; if (mt > to) mt = to;
+        var Rm = calc(mf, mt, ids, Date.now()), hit = 0, nT = 0;
+        ids.forEach(function (id) { var s = S.cfg.stById[id], f = s.opened && s.opened > mf ? s.opened : mf; if (f > mt) return; var tgm = targetUsd(id, f, mt) || 0; if (!tgm) return; nT++; if ((Rm.st[id] ? Rm.st[id].rev / khr : 0) >= 0.9 * tgm) hit++; });
+        if (nT) { shares.push(hit / nT); parts.push(MON[+m.slice(5) - 1] + " " + hit + "/" + nT); }
+      });
+      if (!shares.length) return null; var av = shares.reduce(function (a, b) { return a + b; }, 0) / shares.length;
+      return { txt: parts.join(", ") + " · average " + pct(av, 0), ach: t ? cap(av / t) : null };
+    }
+    if (rule.k === "auditAvg") {
+      var la = latestAudits(qk), L2 = Object.keys(la).map(function (k) { return la[k]; }); if (!L2.length) return null;
+      var a2 = sum(L2, function (a) { return +a.score || 0; }) / L2.length;
+      return { txt: pct(a2, 1) + " average across " + L2.length + " audited stations", ach: t ? cap(a2 / t) : null };
+    }
+    if (rule.k === "capOver") {
+      if (qk !== nowQ) return null;
+      var C = (S.data.caps || []).filter(active), ov = C.filter(function (c) { return capInfo(c).overdue; }).length; if (!C.length) return null;
+      return { txt: ov + " overdue of " + C.length + " CAPs today", ach: cap(1 - ov / C.length) };
+    }
+    if (rule.k === "newUtil") {
+      var m0 = monthsBetween(P.from, P.to).filter(function (m) { return monthEnd(m + "-01") <= to; }).pop(); if (!m0) return null;
+      var since = rule.since || P.from, Km = kpiMonthCache(m0), rows = Km.rows.filter(function (x) { var s = S.cfg.stById[x.id] || {}; return s.opened && s.opened >= since && s.opened <= monthEnd(m0 + "-01") && !kNum(x.v.C1); });
+      if (!rows.length) return null; var hit2 = rows.filter(function (x) { return x.v.C1 >= (+rule.min || 0.12); }).length, sh2 = hit2 / rows.length;
+      return { txt: MON[+m0.slice(5) - 1] + " " + m0.slice(0, 4) + ": " + hit2 + " of " + rows.length + " new stations ≥ " + pct(+rule.min || 0.12, 0) + " utilization", ach: t ? cap(sh2 / t) : null };
+    }
+    return null;
+  }
+  function renderOkr() {
+    var el = $("v-okr"); if (!el) return;
+    if (!OK.loaded) {
+      el.innerHTML = '<div class="panel"><p class="muted" style="margin:0">Opening your OKR…</p></div>';
+      api({ action: "okr" }).then(function (j) { OK.data = j.okr; OK.owner = !!j.owner; OK.viewers = j.viewers || []; OK.users = j.users || []; OK.loaded = true; OK.dirty = false; if (S.kpSub === "okr") renderOkr(); })
+        .catch(function (e) { el.innerHTML = '<div class="panel"><p class="muted" style="margin:0">' + (e && e.code === "forbidden" ? "This OKR is private. Ask its owner to add you." : "Could not open the OKR. Try again.") + "</p></div>"; });
+      return;
+    }
+    var D = OK.data, own = OK.owner;
+    if (!D || !D.rows || !D.rows.length) {
+      el.innerHTML = '<div class="panel"><h2 style="margin-top:0"><i class="ti ti-lock"></i> My OKR</h2><p class="muted">No OKR stored yet.' + (own ? " Import your OKR workbook (.xlsx, same layout as the ROM OKR file) to start." : "") + "</p>" + (own ? '<label class="btn"><i class="ti ti-upload"></i> Import from Excel<input type="file" id="okrImp" accept=".xlsx" hidden></label>' : "") + "</div>";
+      if ($("okrImp")) $("okrImp").onchange = okrImport;
+      return;
+    }
+    var q4 = D.q4 || "2026-Q4", q1 = D.q1 || "2027-Q1", total = 0, objs = {};
+    D.rows.forEach(function (r) { var s = okrRowScore(r); total += s; var o = objs[r.obj] = objs[r.obj] || { wt: 0, sc: 0 }; o.wt += +r.wt || 0; o.sc += s; });
+    var band = okrBand(total), lq = function (q) { return "Q" + q.slice(6) + "-" + q.slice(2, 4); };
+    var achCell = function (r, i, k, qk, tq) {
+      var v = r[k], live = okrLive(r.auto, qk, tq), lv = live && live.ach !== null && live.ach !== undefined ? live.ach : null;
+      var inp = own ? '<input type="number" min="0" max="100" step="0.01" class="okr-in" data-okr="' + i + '" data-k="' + k + '" value="' + okrPctIn(v) + '" aria-label="' + esc(r.id + " " + lq(qk)) + ' achievement %">' : (v === "" || v === undefined ? "—" : pct(v, 1));
+      var lb = live ? '<div class="okr-live" title="' + esc(live.txt) + '"><span>Live: ' + (lv === null ? "—" : pct(lv, 1)) + '</span> <span class="muted">' + esc(live.txt) + "</span>" + (own && lv !== null && Math.abs(lv - (+v || 0)) > 0.00005 ? ' <button type="button" class="btn ghost small" data-use="' + i + '" data-k="' + k + '" data-v="' + lv + '">Use</button>' : "") + "</div>" : "";
+      return '<td class="okr-ach">' + inp + lb + "</td>";
+    };
+    var h = '<div class="panel"><div class="section-title"><div><h2 style="margin:0"><i class="ti ti-lock"></i> ' + esc(D.title || "My OKR") + '</h2><div class="small muted">' + esc(D.sub || "") + (D.savedAt ? " · saved " + esc(D.savedAt) + " by " + esc(D.savedBy || "") : "") + "</div></div>" +
+      '<div class="inrow noprint">' + (own ? '<label class="btn ghost"><i class="ti ti-upload"></i> Import from Excel<input type="file" id="okrImp" accept=".xlsx" hidden></label>' : "") + '<button type="button" class="btn ghost" id="okrX"><i class="ti ti-file-spreadsheet"></i> Export (.xlsx)</button>' + (own ? '<button type="button" class="btn" id="okrSave"' + (OK.dirty ? "" : " disabled") + '>' + (OK.dirty ? "Save changes" : "Saved") + "</button>" : "") + "</div></div>" +
+      '<div class="kpis" style="margin:10px 0 4px"><div class="kpi ' + band[1] + '"><span class="t">Total weighted score</span><span class="v">' + pct(total, 1) + '</span><span class="s">' + band[0] + " · weight × average of the quarters entered</span></div>" +
+      Object.keys(objs).map(function (k) { var o = objs[k]; return '<div class="kpi plain"><span class="t">' + esc(k) + '</span><span class="v">' + pct(o.sc, 1) + '</span><span class="s">of ' + pct(o.wt, 0) + " weight</span></div>"; }).join("") + "</div>" +
+      '<p class="small muted" style="margin:4px 0 10px">' + (own ? "Type the achievement % for each quarter; your number counts. Where the site can work a key result out, the live figure shows under it — press Use to take it. Who else can see this is set in Admin › Roles & permissions. " : "Read-only: shared with you by the owner. ") + "Scoring: ≥ 95% Exceeds · 80–94% Meets · 60–79% Partially meets · below 60% Below expectations.</p>" +
+      '<div class="tbl-wrap"><table class="nosort okr-t"><thead><tr><th>#</th><th>Key result</th><th>Focus</th><th>Starting point</th><th class="num">Wt</th><th>' + lq(q4) + " target</th><th>" + lq(q1) + " target</th><th>" + lq(q4) + " achievement</th><th>" + lq(q1) + ' achievement</th><th class="num">Score</th></tr></thead><tbody>';
+    var lastObj = "";
+    D.rows.forEach(function (r, i) {
+      if (r.obj !== lastObj) { lastObj = r.obj; var o = objs[r.obj]; h += '<tr class="okr-obj"><td colspan="9"><b>' + esc(r.obj) + '</b></td><td class="num"><b>' + pct(o.sc, 1) + "</b></td></tr>"; }
+      h += "<tr><td>" + esc(r.id) + "</td><td>" + esc(r.kr) + (r.auto && r.auto.k ? ' <span class="chip idle" title="The site calculates a live figure for this key result">live</span>' : "") + "</td><td>" + esc(r.focus || "") + '</td><td class="small">' + esc(r.start || "") + '</td><td class="num">' + pct(+r.wt || 0, 1) + '</td><td class="small">' + esc(r.t4 || "") + '</td><td class="small">' + esc(r.t1 || "") + "</td>" +
+        achCell(r, i, "a4", q4, "t4n") + achCell(r, i, "a1", q1, "t1n") + '<td class="num"><b>' + pct(okrRowScore(r), 2) + "</b></td></tr>";
+    });
+    h += '<tr class="total"><td colspan="4">Total</td><td class="num">' + pct(sum(D.rows, function (r) { return +r.wt || 0; }), 0) + '</td><td colspan="4"></td><td class="num"><b>' + pct(total, 1) + "</b></td></tr></tbody></table></div></div>";
+    el.innerHTML = h;
+    el.querySelectorAll(".okr-in").forEach(function (inp) { inp.onchange = function () { var r = OK.data.rows[+inp.getAttribute("data-okr")], k = inp.getAttribute("data-k"), v = inp.value === "" ? "" : Math.max(0, Math.min(100, +inp.value)) / 100; r[k] = v; OK.dirty = true; renderOkr(); }; });
+    el.querySelectorAll("[data-use]").forEach(function (b) { b.onclick = function () { OK.data.rows[+b.getAttribute("data-use")][b.getAttribute("data-k")] = Math.round(+b.getAttribute("data-v") * 10000) / 10000; OK.dirty = true; renderOkr(); }; });
+    if ($("okrImp")) $("okrImp").onchange = okrImport;
+    $("okrX").onclick = okrExport;
+    if ($("okrSave")) $("okrSave").onclick = function () { var b = this; b.disabled = true; b.textContent = "Saving…"; api({ action: "saveOkr", okr: OK.data }).then(function (j) { OK.data = j.okr; OK.dirty = false; renderOkr(); notice("OKR saved.", "ok"); }).catch(function (e) { b.disabled = false; b.textContent = "Save changes"; handleError(e, "Saving the OKR"); }); };
+  }
+  /* OKR viewers — shown in Admin under Roles & permissions, to the OKR owner only */
+  function okrAccessUI() {
+    var el = $("okrAccP"); if (!el) return;
+    if (!S.okrCan) { el.hidden = true; return; }
+    if (!OK.loaded) {
+      api({ action: "okr" }).then(function (j) { OK.data = j.okr; OK.owner = !!j.owner; OK.viewers = j.viewers || []; OK.users = j.users || []; OK.loaded = true; OK.dirty = false; okrAccessUI(); }).catch(function () { el.hidden = true; });
+      return;
+    }
+    if (!OK.owner) { el.hidden = true; return; }
+    var others = OK.users.filter(function (u) { return String(u.username).toLowerCase() !== String(S.username).toLowerCase(); });
+    el.hidden = false;
+    el.innerHTML = '<div class="section-title"><h3 style="margin:0"><i class="ti ti-lock"></i> Who can see My OKR</h3><div class="inrow"><button type="button" class="btn" id="okrShare">Save who can see it</button></div></div>' +
+      '<p class="small muted" style="margin-top:0">My OKR is your personal target, so it is set per person, not per role. Only you see this section and can change the list; other admins do not see the OKR unless you tick them here. People you add can read it but not change it, and they also need <b>View</b> on Station KPI &amp; Targets in the table above.</p>' +
+      '<div class="okr-share">' + others.map(function (u) { var kp = String(u.role || "").split(/\s*,\s*/).some(function (r) { return r === "admin" || (S.data.permMatrix && S.data.permMatrix[r] && S.data.permMatrix[r].kpi); }); return '<label class="small"><input type="checkbox" data-okrv="' + esc(u.username) + '"' + (OK.viewers.some(function (v) { return v.toLowerCase() === String(u.username).toLowerCase(); }) ? " checked" : "") + "> " + esc(u.name || u.username) + ' <span class="muted">(' + esc(u.username) + " · " + esc(roleLabel(u.role)) + (kp ? "" : " · no Station KPI tab") + ")</span></label>"; }).join("") + "</div>" +
+      '<p class="small" id="okrAccMsg" style="margin:8px 0 0">' + (OK.viewers.length ? "Shared with " + esc(OK.viewers.join(", ")) + "." : "Visible only to you.") + "</p>";
+    $("okrShare").onclick = function () { var b = this, v = [].map.call(el.querySelectorAll("[data-okrv]:checked"), function (c) { return c.getAttribute("data-okrv"); }); b.disabled = true; $("okrAccMsg").textContent = "Saving…"; api({ action: "okrShare", viewers: v }).then(function (j) { OK.viewers = j.viewers; okrAccessUI(); notice(esc(j.viewers.length ? "My OKR is shared with " + j.viewers.join(", ") + "." : "My OKR is now visible only to you."), "ok"); }).catch(function (e) { b.disabled = false; $("okrAccMsg").textContent = ""; handleError(e, "Sharing the OKR"); }); };
+  }
+  /* read an OKR workbook in the ROM OKR layout: one row per key result (1.1, 1.2 …) under objective rows (O1. …) */
+  function okrImport(ev) {
+    var f = ev.target.files && ev.target.files[0]; if (!f || !window.XLSX) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var wb = XLSX.read(new Uint8Array(rd.result), { type: "array" }), ws = wb.Sheets[wb.SheetNames[0]], A = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+        var prev = {}; ((OK.data && OK.data.rows) || []).forEach(function (r) { prev[r.id] = r; });
+        var rows = [], obj = "", hdr = -1;
+        A.forEach(function (r, i) { if (String(r[1]).trim() === "Objective / Key Result") hdr = i; });
+        if (hdr < 0) throw "This file is not in the OKR layout (no \u201cObjective / Key Result\u201d header).";
+        var pnum = function (s) { var m = /(\d+(?:\.\d+)?)\s*%/.exec(String(s)); return m ? +m[1] / 100 : ""; }, num = function (v) { return v === "" || v === null ? "" : isNaN(+v) ? "" : +v; };
+        A.slice(hdr + 1).forEach(function (r) {
+          var a = String(r[0]).trim(), b = String(r[1]).trim();
+          if (/^O\d/.test(b) && !/Total/i.test(a)) { obj = b; return; }
+          if (!/^\d+\.\d+$/.test(String(r[0]).trim()) && !(typeof r[0] === "number" && String(r[0]).indexOf(".") > 0)) return;
+          var id = String(r[0]).trim(), p = prev[id] || {}, auto = p.auto || null;
+          if (auto) { auto = JSON.parse(JSON.stringify(auto)); var n4 = pnum(r[5]), n1 = pnum(r[6]); if (n4 !== "") auto.t4n = n4; if (n1 !== "") auto.t1n = n1; }
+          rows.push({ id: id, obj: obj, kr: b, focus: String(r[2]).trim(), start: String(r[3]).trim(), wt: num(r[4]), t4: String(r[5]).trim(), t1: String(r[6]).trim(), a4: num(r[7]), a1: num(r[8]), auto: auto });
+        });
+        if (!rows.length) throw "No key results found under the header row.";
+        var t1 = String((A[0] || [])[0] || "").trim(), t2 = String((A[1] || [])[0] || "").trim();
+        OK.data = { title: t1 || "My OKR", sub: t2, q4: (OK.data && OK.data.q4) || "2026-Q4", q1: (OK.data && OK.data.q1) || "2027-Q1", rows: rows };
+        OK.dirty = true; renderOkr(); notice(esc("Read " + rows.length + " key results from " + f.name + ". Check them, then press Save changes."), "ok");
+      } catch (e) { notice(esc(typeof e === "string" ? e : "Could not read that workbook."), "bad"); }
+    };
+    rd.readAsArrayBuffer(f);
+  }
+  function okrExport() {
+    var D = OK.data; if (!D || !window.XLSX) return;
+    var q4 = D.q4 || "2026-Q4", q1 = D.q1 || "2027-Q1", rows = [[D.title || "My OKR"], [D.sub || ""], ["Exported " + nowStr() + " by " + S.user + " — private, do not forward"], [],
+      ["#", "Objective / Key Result", "Focus", "Starting point", "Weight", "Q4 target", "Q1 target", "Q4 achievement", "Q1 achievement", "Weighted score", "Live Q4", "Live Q1"]], last = "";
+    D.rows.forEach(function (r) {
+      if (r.obj !== last) { last = r.obj; rows.push(["", r.obj]); }
+      var l4 = okrLive(r.auto, q4, "t4n"), l1 = okrLive(r.auto, q1, "t1n");
+      rows.push([r.id, r.kr, r.focus, r.start, +r.wt || 0, r.t4, r.t1, r.a4, r.a1, Math.round(okrRowScore(r) * 10000) / 10000, l4 ? l4.txt : "", l1 ? l1.txt : ""]);
+    });
+    rows.push([], ["", "Total", "", "", sum(D.rows, function (r) { return +r.wt || 0; }), "", "", "", "", Math.round(sum(D.rows, okrRowScore) * 10000) / 10000]);
+    var wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{ wch: 6 }, { wch: 60 }, { wch: 9 }, { wch: 50 }, { wch: 7 }, { wch: 22 }, { wch: 22 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 40 }, { wch: 40 }];
+    XLSX.utils.book_append_sheet(wb, ws, "OKR");
+    xlSave(wb, "My_OKR_" + q4 + "_" + q1 + ".xlsx");
+  }
   function showKpSub(sub) {
     S.kpSub = sub;
     document.querySelectorAll("#kpSub [data-sub]").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-sub") === sub ? "true" : "false"); });
-    ["kpi", "targets"].forEach(function (x) { $("v-" + x).hidden = x !== sub; });
-    if (sub === "kpi") renderKpi(); else buildListView(sub);
+    ["kpi", "targets", "okr"].forEach(function (x) { $("v-" + x).hidden = x !== sub; });
+    if (sub === "okr") renderOkr(); else { OK.data = OK.loaded ? OK.data : null; if (sub === "kpi") renderKpi(); else buildListView(sub); }
   }
   function showCpSub(sub) {
     S.cpSub = sub;
@@ -4471,6 +4644,24 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     });
     return tot;
   }
+  /* kWh delivered for one bill: between its meter reads (read-to day not counted), else its calendar month; null while sales are missing for those days */
+  var BILLDEL = { key: "", m: {} };
+  function billDel(id, r) {
+    var last = (S.data.salesRange || {}).last || "", k0 = last + "|" + (S.sales ? S.sales.to : "") + "|" + S.dataVer;
+    if (BILLDEL.key !== k0) BILLDEL = { key: k0, m: {} };
+    var f, t;
+    if (r.readFrom && r.readTo && r.readTo > r.readFrom) { f = r.readFrom; t = addDays(r.readTo, -1); } else { f = r.month + "-01"; t = monthEnd(f); }
+    if (!last || t > last) return null;
+    var k = id + "|" + f + "|" + t;
+    if (!(k in BILLDEL.m)) { var c = calc(f, t, [id], Date.now()).st[id]; BILLDEL.m[k] = c ? c.kwh : 0; }
+    return BILLDEL.m[k];
+  }
+  /* energy loss since the station's first bill: every bill whose days have sales data */
+  function lossSince(id) {
+    var bl = (S.data.bills || []).filter(function (r) { return active(r) && r.station === id && +r.kwh > 0; }), b = 0, d = 0, n = 0, first = "";
+    bl.forEach(function (r) { var x = billDel(id, r); if (x === null) return; b += +r.kwh; d += x; n++; var f0 = r.readFrom || r.month + "-01"; if (!first || f0 < first) first = f0; });
+    return { billed: b, del: d, lost: b - d, pct: b ? 1 - d / b : "", n: n, first: first };
+  }
   function kpiCompute(type, key) {
     var P = kpiRange(type, key), now = Date.now(), khr = S.cfg.khrUsd;
     var sr = S.data.salesRange, last = sr ? sr.last : "";
@@ -4493,15 +4684,16 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       x.scoredOk = ok;
       x.revUsd = (x.revKhr + x.nsRevKhr) / khr;
       // bills, electricity, opex
-      var billKwh = 0, billMonths = 0, elec = 0, elecSrc = [], monthsOpen = 0;
+      var billKwh = 0, billMonths = 0, elec = 0, elecSrc = [], monthsOpen = 0, delBill = 0, delOk = true, reads = 0;
       months.forEach(function (m) {
         if (m + "-01" > effTo) return;
         if (!s.opened || s.opened <= monthEnd(m + "-01")) monthsOpen++;
         var bl = (S.data.bills || []).filter(function (r) { return active(r) && r.station === id && r.month === m; });
-        if (bl.length) { billMonths++; billKwh += sum(bl, function (r) { return +r.kwh || 0; }); elec += sum(bl, function (r) { return +r.amount || 0; }); elecSrc.push(m + " bill"); }
+        if (bl.length) { billMonths++; billKwh += sum(bl, function (r) { return +r.kwh || 0; }); elec += sum(bl, function (r) { return +r.amount || 0; }); elecSrc.push(m + " bill");
+          bl.forEach(function (r) { var dk = billDel(id, r); if (dk === null) delOk = false; else delBill += dk; if (r.readFrom && r.readTo) reads++; }); }
         else { elec += ((monthlyCost[m + "|" + id] || 0) + sum(S.data.nonsys.filter(function (n) { return active(n) && n.station === id && n.date.slice(0, 7) === m && n.date.slice(0, 10) <= effTo; }), function (n) { return +n.cost || 0; })) / khr; elecSrc.push(m + " costing price"); }
       });
-      x.billKwh = billKwh; x.billMonths = billMonths; x.monthsOpen = monthsOpen; x.elecUsd = elec; x.elecSrc = elecSrc;
+      x.billKwh = billKwh; x.billMonths = billMonths; x.monthsOpen = monthsOpen; x.elecUsd = elec; x.elecSrc = elecSrc; x.delKwh = delBill; x.delOk = delOk; x.reads = reads;
       x.opex = {}; x.opexUsd = 0;
       (S.data.expenses || []).forEach(function (e) { if (!active(e) || e.station !== id || months.indexOf(e.month) < 0) return; x.opex[e.category] = (x.opex[e.category] || 0) + (+e.amount || 0); x.opexUsd += +e.amount || 0; });
       (S.data.payroll || []).forEach(function (p) { if (p[1] !== id || months.indexOf(p[0]) < 0) return; PAY_CATS.forEach(function (pc) { if (p[pc[1]]) x.opex[pc[0]] = (x.opex[pc[0]] || 0) + p[pc[1]]; }); x.opexUsd += p[2]; });
@@ -4528,7 +4720,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       x.targetUsd = targetUsd(id, start, effTo);
       v.C2 = ok && x.targetUsd > 0 ? x.revUsd / x.targetUsd : "";
       v.C3 = ok && s.chargers > 0 ? (x.sessions + x.nsSessions) / (s.chargers * act) : "";
-      v.C4 = !isExempt && ok && complete && billKwh > 0 && billMonths >= monthsOpen ? 1 - (x.kwh + x.nsKwh) / billKwh : "";
+      v.C4 = !isExempt && ok && delOk && billKwh > 0 && billMonths >= monthsOpen ? 1 - x.delKwh / billKwh : "";
       v.Q1 = aud ? aud.score : "";
       v.Q2 = x.capDue ? x.capOnTime / x.capDue : "";
       v.Q3 = act > 0 && x.sessions > 0 ? x.safety : "";
@@ -4605,14 +4797,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var months = lossMonths(K);
     return ids.map(function (id) {
       var rows = months.map(function (m) {
-        var x = kpiMonthCache(m).rows.filter(function (r) { return r.id === id; })[0], del = x ? x.kwh + x.nsKwh : 0;
+        var x = kpiMonthCache(m).rows.filter(function (r) { return r.id === id; })[0], del = x ? (x.billMonths && x.delOk ? x.delKwh : x.kwh + x.nsKwh) : 0;
         if (!x) return { m: m, billed: "", del: "", lost: "", pct: "", usd: "", note: "No data" };
-        if (!kNum(x.v.C4)) { var p = x.v.C4; return { m: m, billed: x.billKwh, del: del, lost: x.billKwh - del, pct: p, usd: p > 0 ? x.elecUsd * p : 0, rag: (x.rag || {}).C4 || "", note: x.billMonths > 1 ? "" : "" }; }
+        if (!kNum(x.v.C4)) { var p = x.v.C4; return { m: m, billed: x.billKwh, del: del, lost: x.billKwh - del, pct: p, usd: p > 0 ? x.elecUsd * p : 0, rag: (x.rag || {}).C4 || "", note: x.reads ? "Between meter reads" : "Calendar month" }; }
         var bl = (S.data.bills || []).filter(function (b) { return active(b) && b.station === id && b.month === m; });
         return { m: m, billed: bl.length ? x.billKwh : "", del: del, lost: "", pct: "", usd: "", note: x.exempt ? "Exempt (franchised)" : !bl.length ? (del > 0 ? "No electricity bill" : "No sales, no bill") : del > 0 ? "Not scored (bill incomplete)" : "No sales recorded" };
       });
       var sc = rows.filter(function (r) { return r.pct !== ""; }), b = sum(sc, function (r) { return r.billed; }), d = sum(sc, function (r) { return r.del; });
-      return { id: id, name: (S.cfg.stById[id] || {}).short || id, rows: rows, tot: { billed: b, del: d, lost: b - d, pct: b ? 1 - d / b : "", usd: sum(sc, function (r) { return r.usd || 0; }), n: sc.length } };
+      return { id: id, name: (S.cfg.stById[id] || {}).short || id, rows: rows, tot: { billed: b, del: d, lost: b - d, pct: b ? 1 - d / b : "", usd: sum(sc, function (r) { return r.usd || 0; }), n: sc.length }, since: lossSince(id) };
     });
   }
   function drawLossHist(K) {
@@ -4626,11 +4818,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       '<table class="nosort"><thead><tr><th>Station</th><th>Month</th><th class="num">Billed kWh</th><th class="num">Delivered kWh</th><th class="num">Lost kWh</th><th>Loss %</th><th class="num">Loss (USD)</th></tr></thead><tbody>';
     H.forEach(function (st) {
       st.rows.forEach(function (r, i) {
-        h += "<tr>" + (i === 0 ? '<td rowspan="' + (st.rows.length + 1) + '" style="vertical-align:top"><b>' + esc(st.id + " · " + st.name) + "</b></td>" : "") + "<td>" + esc(ml(r.m)) + '</td><td class="num">' + (r.billed === "" ? "—" : n0(r.billed)) + '</td><td class="num">' + (r.del === "" ? "—" : n0(r.del)) + '</td><td class="num">' + (r.lost === "" ? "—" : n0(r.lost)) + "</td>" + cell(r) + "</tr>";
+        h += "<tr>" + (i === 0 ? '<td rowspan="' + (st.rows.length + 2) + '" style="vertical-align:top"><b>' + esc(st.id + " · " + st.name) + "</b></td>" : "") + "<td>" + esc(ml(r.m)) + '</td><td class="num">' + (r.billed === "" ? "—" : n0(r.billed)) + '</td><td class="num">' + (r.del === "" ? "—" : n0(r.del)) + '</td><td class="num">' + (r.lost === "" ? "—" : n0(r.lost)) + "</td>" + cell(r) + "</tr>";
       });
       h += '<tr class="total"><td>6 months' + (st.tot.n < 6 ? " (" + st.tot.n + " scored)" : "") + '</td><td class="num">' + n0(st.tot.billed) + '</td><td class="num">' + n0(st.tot.del) + '</td><td class="num">' + n0(st.tot.lost) + "</td><td>" + pct(st.tot.pct) + '</td><td class="num">' + n0(st.tot.usd) + "</td></tr>";
+      var so = st.since; h += '<tr class="total"><td title="Every bill since the first one, where sales data covers its days">Since opening' + (so.n ? " · " + so.n + " bill" + (so.n > 1 ? "s" : "") + (so.first ? " from " + fDate(so.first) : "") : "") + '</td><td class="num">' + (so.n ? n0(so.billed) : "—") + '</td><td class="num">' + (so.n ? n0(so.del) : "—") + '</td><td class="num">' + (so.n ? n0(so.lost) : "—") + "</td><td>" + (so.n ? pct(so.pct) : "—") + '</td><td class="num muted">—</td></tr>';
     });
-    h += "</tbody></table><p class=\"small muted\" style=\"margin:6px 0 0\">Loss % = 1 − delivered kWh ÷ billed kWh, per billing month (same as KPI C4). Loss (USD) = the bill × loss %. Months without a bill are left out of the 6-month total. A large swing between two months is often the bill period not matching the calendar month; on the chart, values below −50% or above 100% are drawn at the edge as triangles.</p>";
+    h += "</tbody></table><p class=\"small muted\" style=\"margin:6px 0 0\">Loss % = 1 − delivered kWh ÷ billed kWh, per billing month (same as KPI C4). When a bill has its meter read dates, delivered kWh is counted between those dates; otherwise over the calendar month. Since opening = all bills whose days have sales data. Loss (USD) = the bill × loss %. Months without a bill are left out of the 6-month total. A large swing between two months is often the bill period not matching the calendar month; on the chart, values below −50% or above 100% are drawn at the edge as triangles.</p>";
     box.innerHTML = h;
     $("lossClr").onclick = function () { KS.lossSel = []; $("kcLoss").querySelectorAll("[data-lossst]").forEach(function (tr) { tr.classList.remove("sel"); tr.querySelector("input").checked = false; }); drawLossHist(K); };
     $("lossX").onclick = function () { exportLoss(K); };
@@ -4650,6 +4843,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     H.forEach(function (st) {
       st.rows.forEach(function (r) { var rd = function (v) { return v === "" ? "" : Math.round(v); }; var rr = sh.add([st.id, st.name, r.m, rd(r.billed), rd(r.del), rd(r.lost), r.pct, r.usd === "" ? "" : Math.round(r.usd * 100) / 100, r.note]); if (r.rag) sh.rag(rr, 7, r.rag); });
       sh.add([st.id, st.name, "6 months", Math.round(st.tot.billed), Math.round(st.tot.del), Math.round(st.tot.lost), st.tot.pct, Math.round(st.tot.usd * 100) / 100, st.tot.n + " of 6 months scored"], { bold: true, fill: sh.SOFT });
+      if (st.since.n) sh.add([st.id, st.name, "Since opening", Math.round(st.since.billed), Math.round(st.since.del), Math.round(st.since.lost), st.since.pct, "", st.since.n + " bills from " + st.since.first], { bold: true });
     });
     if (H.length > 1) { var b = sum(H, function (s) { return s.tot.billed; }), d = sum(H, function (s) { return s.tot.del; }); sh.add(["All", "Selected stations", "6 months", Math.round(b), Math.round(d), Math.round(b - d), b ? 1 - d / b : "", Math.round(sum(H, function (s) { return s.tot.usd; }) * 100) / 100, ""], { bold: true, fill: sh.SOFT }); }
     sh.done();
@@ -4657,7 +4851,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   }
   function exportLossPlain(K) {
     var months = lossMonths(K), H = lossHistory(K, KS.lossSel || []), rows = [["Station ID", "Station", "Month", "Billed kWh", "Delivered kWh", "Lost kWh", "Loss %", "Loss USD", "Note"]];
-    H.forEach(function (st) { st.rows.forEach(function (r) { rows.push([st.id, st.name, r.m, r.billed, r.del, r.lost, r.pct, r.usd, r.note]); }); rows.push([st.id, st.name, "6 months", st.tot.billed, st.tot.del, st.tot.lost, st.tot.pct, st.tot.usd, st.tot.n + " of 6 months scored"]); });
+    H.forEach(function (st) { st.rows.forEach(function (r) { rows.push([st.id, st.name, r.m, r.billed, r.del, r.lost, r.pct, r.usd, r.note]); }); rows.push([st.id, st.name, "6 months", st.tot.billed, st.tot.del, st.tot.lost, st.tot.pct, st.tot.usd, st.tot.n + " of 6 months scored"]); if (st.since.n) rows.push([st.id, st.name, "Since opening", st.since.billed, st.since.del, st.since.lost, st.since.pct, "", st.since.n + " bills from " + st.since.first]); });
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Energy loss"); xlSave(wb, "Energy_Loss_" + months[0] + "_to_" + months[5] + ".xlsx");
   }
   function drawKpiCharts(K) {
@@ -6506,6 +6700,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       $("whoName").textContent = S.user;
       $("whoRole").textContent = roleLabel(S.role); $("whoRole").hidden = false;
       document.querySelectorAll("#tabs [data-need]").forEach(function (b) { b.hidden = !can(b.getAttribute("data-need")); });
+      S.okrCan = !!j.okr; $("kpOkrBtn").hidden = !j.okr; if (!j.okr) { OK.data = null; OK.loaded = false; if (S.kpSub === "okr") S.kpSub = "kpi"; }
       drawGroups();
       if (document.querySelector('#tabs [data-v="' + S.view + '"]').hidden) { var first = document.querySelector("#tabs [data-v]:not([hidden])"); S.view = first ? first.getAttribute("data-v") : "dash"; }
       if (j.mustChange) openPw(true);
