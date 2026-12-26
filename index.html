@@ -489,6 +489,22 @@ body::before { background-image: linear-gradient(var(--veil), var(--veil)), var(
 @media print { .panel, .kpi { box-shadow: none; } }
 @media (prefers-reduced-transparency: reduce) { .panel, .kpi, .tbl-wrap, dialog { background: var(--surface); } .tabbar { background: var(--tabbar); } }
 .bg-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; } .bg-prev { height: 140px; }
+/* ---- v2.6: share station locations ---- */
+.sh-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 14px; max-height: 46vh; overflow: auto; } .sh-list label { display: flex; align-items: center; gap: 7px; margin: 0; padding: 4px 0; cursor: pointer; } .sh-list input { width: auto; min-height: 0; margin: 0; }
+#dlgShare .btn:disabled { opacity: .5; } #dlgShare .btn[hidden] { display: none; } #dlgShare .dlg-foot, #dlgShare .dlg-foot .inrow { flex-wrap: wrap; min-width: 0; }
+/* ---- v2.6: tables that fit their panel, daily averages, data cards ---- */
+small.avg { display: block; font-size: 11px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.fit th, .fit td { padding-left: 4px; padding-right: 4px; } .fit th:first-child, .fit td:first-child { padding-left: 8px; } .fit th:last-child, .fit td:last-child { padding-right: 8px; } .fit th { white-space: normal; vertical-align: bottom; line-height: 1.25; } .fit { font-size: 12.5px; } .fit td:first-child { white-space: normal; } .fit th.sortable:not([data-sort])::after { content: ""; margin: 0; }
+.loss-hist th, .loss-hist td { padding-left: 7px; padding-right: 7px; } .loss-hist th { white-space: normal; vertical-align: bottom; line-height: 1.25; } .loss-hist td:first-child { white-space: normal; } .loss-hist .lh-st td { font-weight: 700; background: var(--accent-soft); }
+.kc-grid > *, .grid2 > *, .grid3 > * { min-width: 0; }
+table.pk tbody tr { cursor: pointer; } table.pk tbody tr.lh-st, table.pk tbody tr.sec { cursor: default; } .heat.pk tbody td:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+.peek { position: fixed; z-index: 60; width: max-content; min-width: 230px; max-width: min(400px, calc(100vw - 20px)); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px rgba(11, 60, 66, .28); padding: 12px 14px; animation: moIn .18s ease-out both; }
+.pk-h { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 6px; } .pk-h b { display: block; font-size: 14px; } .pk-h .small { display: block; }
+.pk-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 6px; margin: -6px -8px 0 0; border-radius: 8px; font-size: 16px; line-height: 1; } .pk-x:hover { background: var(--accent-soft); }
+.pk-b { max-height: min(56vh, 440px); overflow: auto; } .pk-b table { font-size: 13px; } .pk-b tr:hover { background: transparent; } .pk-b td { padding: 5px 0; vertical-align: baseline; } .pk-b td:first-child { white-space: normal; color: var(--muted); padding-right: 16px; } .pk-b tr:last-child td { border-bottom: 0; }
+.pk-v { text-align: right !important; font-weight: 600; font-variant-numeric: tabular-nums; } .pk-v.g { color: var(--ok); } .pk-v.a { color: var(--warn); } .pk-v.r { color: var(--crit); } .pk-d { text-align: right !important; padding-left: 12px !important; color: var(--muted); font-size: 12px; white-space: nowrap; }
+@media (max-width: 600px) { .peek { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; } }
+@media (prefers-reduced-motion: reduce) { .peek { animation: none; } } @media print { .peek { display: none; } }
 </style>
 </head>
 <body>
@@ -593,12 +609,12 @@ body::before { background-image: linear-gradient(var(--veil), var(--veil)), var(
 
     <div class="grid2" style="margin-top:16px" id="gCharts" data-anchor>
       <div class="panel"><h3>Daily trend — sessions, issue rate and events</h3><div class="chart-box"><canvas id="cDaily"></canvas></div></div>
-      <div class="panel"><h3>Revenue — last 6 months (KHR, system + non-system)</h3><div class="chart-box"><canvas id="cMonthly"></canvas></div></div>
+      <div class="panel"><h3>Revenue — last 6 months (KHR, system + non-system)</h3><div class="chart-box"><canvas id="cMonthly"></canvas></div><p class="small muted" id="cMonthlyN" style="margin:6px 0 0"></p></div>
     </div>
 
     <div class="grid3" style="margin-top:16px">
       <div class="panel"><h3>Revenue by station type</h3><div class="tbl-wrap" id="tByType"></div><div class="chart-box" style="height:260px;margin-top:12px"><canvas id="cTypePie"></canvas></div></div>
-      <div class="panel"><h3>Revenue by customer type (system)</h3><div class="tbl-wrap" id="tByCust"></div><div class="chart-box" style="height:260px;margin-top:12px"><canvas id="cCustPie"></canvas></div></div>
+      <div class="panel"><h3>Revenue by customer type (system + non-system)</h3><div class="tbl-wrap" id="tByCust"></div><div class="chart-box" style="height:260px;margin-top:12px"><canvas id="cCustPie"></canvas></div></div>
       <div class="panel"><h3>Incidents by severity</h3><div class="tbl-wrap" id="tIncSev"></div></div>
     </div>
 
@@ -715,6 +731,16 @@ body::before { background-image: linear-gradient(var(--veil), var(--veil)), var(
 </dialog>
 
 <!-- payment status of a bill, expense or invoice -->
+<dialog id="dlgShare" style="width:min(640px, 96vw)">
+  <div class="dlg-head"><h2>Share station locations</h2><button class="btn ghost small" type="button" id="shClose">Close</button></div>
+  <div class="dlg-body">
+    <div class="inrow" style="justify-content:space-between;margin-bottom:8px"><b id="shN"></b><span class="inrow"><button type="button" class="btn ghost small" id="shAll">Tick all</button><button type="button" class="btn ghost small" id="shNone">Untick all</button></span></div>
+    <div id="shList" class="sh-list"></div>
+    <p class="small muted" style="margin:10px 0 0">Shares names and locations only. Revenue and rank are never included.</p>
+    <p class="small" id="shMsg" role="status" style="margin:8px 0 0;min-height:1.4em"></p>
+  </div>
+  <div class="dlg-foot"><span class="inrow"><button class="btn" type="button" id="shGo"><i class="ti ti-share"></i> Share</button><button class="btn" type="button" id="shCopy"><i class="ti ti-copy"></i> Copy list</button><button class="btn ghost" type="button" id="shRoute"><i class="ti ti-route"></i> Copy route link</button></span><span class="inrow"><button class="btn ghost" type="button" id="shXls">Excel</button><button class="btn ghost" type="button" id="shKml">Google Earth / My Maps (.kml)</button></span></div>
+</dialog>
 <dialog id="dlgPay">
   <form method="dialog" id="formPay" novalidate>
     <div class="dlg-head"><h2 id="payTitle">Payment</h2><button class="btn ghost small" type="button" id="payClose">Close</button></div>
@@ -1457,19 +1483,24 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function simpleTable(el, head, rows, numFrom, empty) {
     numFrom = numFrom === undefined ? 1 : numFrom;
     $(el).innerHTML = "<table><thead><tr>" + head.map(function (x, i) { return "<th" + (i >= numFrom ? ' class="num"' : "") + ">" + esc(x) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-      (rows.length ? rows.map(function (r) { return "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + ">" + r.map(function (c, i) { return "<td" + (i >= numFrom ? ' class="num"' : "") + ">" + c + "</td>"; }).join("") + "</tr>"; }).join("") : '<tr><td colspan="' + head.length + '" class="muted">' + (empty || "Nothing in this period.") + '</td></tr>') + "</tbody></table>";
+      (rows.length ? rows.map(function (r) { return "<tr" + (r.cls ? ' class="' + r.cls + '"' : "") + (r.more ? ' data-more="' + esc(JSON.stringify(r.more)) + '"' : "") + ">" + r.map(function (c, i) { return "<td" + (i >= numFrom ? ' class="num"' : "") + ">" + c + "</td>"; }).join("") + "</tr>"; }).join("") : '<tr><td colspan="' + head.length + '" class="muted">' + (empty || "Nothing in this period.") + '</td></tr>') + "</tbody></table>";
   }
   function diffTxt(a, b) { if (b === undefined || b === null) return "—"; var d = a - b; return (d > 0 ? "+" : "") + d; }
 
   function drawBreakdowns(A, B) {
     var types = ["VET-owned", "Franchised (PNP)", "HSP"];
-    var rows = types.map(function (t) { var x = A.types[t] || { rev: 0, nsRev: 0, sessions: 0, nsSessions: 0 }; return [esc(t), n0(x.rev), n0(x.nsRev), n0(x.sessions + x.nsSessions), pct(div(x.rev + x.nsRev, A.net.totRev))]; });
-    var tr = [ "Total", n0(A.net.rev - A.net.nsRev), n0(A.net.nsRev), n0(A.net.totSessions), pct(A.net.totRev ? 1 : NaN)]; tr.cls = "total"; rows.push(tr);
+    // daily averages: same days as the "Sales — daily average" tiles (days after the latest import are not counted)
+    var sr = S.data.salesRange, dEnd = sr && sr.last && sr.last < A.to ? sr.last : A.to, dN = dEnd < A.from ? 0 : daysBetween(A.from, dEnd) + 1;
+    var pd = function (v) { return n0(v) + (dN > 1 ? '<small class="avg">' + n0(v / dN) + "/day</small>" : ""); };
+    var tRow = function (name, sys, ns, ses, share) { var r = [name, pd(sys), pd(ns), pd(ses), share]; r.more = [["Total revenue (KHR)", n0(sys + ns), dN > 1 ? n0((sys + ns) / dN) + "/day" : ""], ["Revenue per session (KHR)", n0(div(sys + ns, ses)), ""]]; return r; };
+    var rows = types.map(function (t) { var x = A.types[t] || { rev: 0, nsRev: 0, sessions: 0, nsSessions: 0 }; return tRow(esc(t), x.rev, x.nsRev, x.sessions + x.nsSessions, pct(div(x.rev + x.nsRev, A.net.totRev))); });
+    var tr = tRow("Total", A.net.rev - A.net.nsRev, A.net.nsRev, A.net.totSessions, pct(A.net.totRev ? 1 : NaN)); tr.cls = "total"; rows.push(tr);
     simpleTable("tByType", ["Type", "System", "Non-system", "Sessions", "Share"], rows);
 
     var custs = Object.keys(A.cust).sort(function (p, q) { return A.cust[q].rev - A.cust[p].rev; });
-    rows = custs.map(function (k) { var c = A.cust[k]; return [esc(k), n0(c.rev), pct(div(c.rev, A.net.rev)), n0(c.kwh), pct(div(c.ok, c.sessions))]; });
-    simpleTable("tByCust", ["Customer type", "Revenue", "Share", "Energy (kWh)", "Completion"], rows);
+    rows = custs.map(function (k) { var c = A.cust[k]; var r = [esc(k), pd(c.rev), pct(div(c.rev, A.net.rev)), pd(c.sessions), n0(c.kwh), pct(div(c.ok, c.sessions))]; r.more = [["Revenue per session (KHR)", n0(div(c.rev, c.sessions)), ""]]; return r; });
+    simpleTable("tByCust", ["Customer type", "Revenue", "Share", "Sessions", "Energy (kWh)", "Completion"], rows);
+    
 
     var sevNames = S.cfg.sev.map(function (s) { return s.name; });
     Object.keys(A.incSev).forEach(function (k) { if (sevNames.indexOf(k) < 0) sevNames.push(k); });
@@ -1524,6 +1555,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
         (partial ? " — whole months are counted, so the pattern for those months covers the full month, not only the selected days" : "") + ".</p>";
     }
     $("tHeat").innerHTML = html + "</tbody></table>" + hmNote;
+    ["tByType", "tByCust", "tIncSev", "tFaultCat", "tCompCat", "tIncType", "tCompCh"].forEach(function (id) { $(id).firstChild.classList.add("fit"); });
   }
   function sevChip(k) { k = String(k).toLowerCase(); return k === "critical" ? "bad" : k === "major" ? "warn" : k === "near miss" ? "idle" : "ok"; }
 
@@ -1734,10 +1766,29 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     (S.sales ? S.sales.monthly : []).forEach(function (m) { var k = months.indexOf(m[0]); if (k >= 0 && set[m[1]]) sys[k] += m[5]; });
     S.data.nonsys.forEach(function (n) { if (!active(n) || !set[n.station]) return; var k = months.indexOf(n.date.slice(0, 7)); if (k >= 0) ns[k] += +n.revenue || 0; });
     if (S.charts.monthly) S.charts.monthly.destroy();
+    // change against the month before; a month still filling up is compared per day, so it is not shown as a drop
+    var mLast = (S.data.salesRange || {}).last || "", mDays = months.map(function (m) { var e = monthEnd(m + "-01"); return mLast.slice(0, 7) === m && mLast < e ? +mLast.slice(8) : +e.slice(8); });
+    var part = months.map(function (m) { return mLast.slice(0, 7) === m && mLast < monthEnd(m + "-01"); }), pi = part.indexOf(true), mName = function (m) { return MON[+m.slice(5) - 1] + " " + m.slice(2, 4); };
+    $("cMonthlyN").textContent = "Arrows show the change from the month before." + (pi > 0 ? " * " + mName(months[pi]) + " has sales up to " + fDate(mLast) + ", so its average per day is compared with the " + mName(months[pi - 1]) + " average per day." : "");
+    var chgPlug = { id: "monthChange", afterDatasetsDraw: function (ch) {
+      var css = getComputedStyle(document.documentElement), V = function (k) { return css.getPropertyValue(k).trim(); }, ctx = ch.ctx, T = [], Y = [], X = [], w = 0;
+      months.forEach(function (m, i) { T[i] = 0; Y[i] = Infinity; ch.data.datasets.forEach(function (d, di) { var el = ch.getDatasetMeta(di).data[i]; if (!ch.isDatasetVisible(di) || !el) return; T[i] += +d.data[i] || 0; Y[i] = Math.min(Y[i], el.y); X[i] = el.x; }); if (i) w = Math.abs(X[i] - X[i - 1]) || w; });
+      ctx.save(); ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.font = "600 11px Arial, sans-serif";
+      months.forEach(function (m, i) {
+        if (!i || !(T[i] > 0) || !(T[i - 1] > 0)) return;
+        var k = part[i] ? mDays[i - 1] / mDays[i] : 1, p = (T[i] * k / T[i - 1] - 1) * 100, dir = Math.abs(p) < 0.05 ? 0 : p > 0 ? 1 : -1;
+        var t = Math.abs(p).toFixed(w < 64 ? 0 : 1) + "%" + (part[i] ? "*" : ""), tw = ctx.measureText(t).width, bw = tw + 24, bh = 17, x = X[i] - bw / 2, y = Y[i] - 19 - bh, c = dir > 0 ? V("--ok") : dir < 0 ? V("--crit") : V("--muted");
+        ctx.fillStyle = dir > 0 ? V("--ok-soft") : dir < 0 ? V("--crit-soft") : V("--bg"); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, bw, bh, 8.5); else ctx.rect(x, y, bw, bh); ctx.fill();
+        var cx = x + 11, cy = y + bh / 2; ctx.fillStyle = c; ctx.beginPath();
+        if (dir) { ctx.moveTo(cx - 4, cy + 3 * dir); ctx.lineTo(cx + 4, cy + 3 * dir); ctx.lineTo(cx, cy - 4 * dir); ctx.closePath(); } else ctx.rect(cx - 4, cy - 1, 8, 2);
+        ctx.fill(); ctx.fillText(t, cx + 7, cy + 0.5);
+      });
+      ctx.restore();
+    } };
     S.charts.monthly = new Chart($("cMonthly"), {
-      type: "bar",
+      type: "bar", plugins: [chgPlug],
       data: { labels: months.map(function (m) { return MON[+m.slice(5) - 1] + " " + m.slice(2, 4); }), datasets: [{ label: "System", data: sys, backgroundColor: acc, stack: "r" }, { label: "Non-system", data: ns, backgroundColor: warn, stack: "r" }] },
-      options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + n0(c.parsed.y) + " KHR"; }, footer: function (it) { var t = 0; it.forEach(function (x) { t += x.parsed.y || 0; }); return "Total: " + n0(t) + " KHR"; } } }, dxLook: { top: function (t) { return fK(t); } } }, scales: { y: { stacked: true, beginAtZero: true, grace: "8%", title: { display: true, text: "KHR" }, ticks: { callback: function (v) { return fK(v); } } }, x: { stacked: true } } }
+      options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ": " + n0(c.parsed.y) + " KHR"; }, footer: function (it) { var t = 0; it.forEach(function (x) { t += x.parsed.y || 0; }); return "Total: " + n0(t) + " KHR"; } } }, dxLook: { top: function (t) { return fK(t); } } }, scales: { y: { stacked: true, beginAtZero: true, grace: "22%", title: { display: true, text: "KHR" }, ticks: { callback: function (v) { return fK(v); } } }, x: { stacked: true } } }
     });
   }
 
@@ -1894,7 +1945,59 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     fixedTop.concat(movable, fixedEnd).forEach(function (tr) { body.appendChild(tr); });
     Array.prototype.forEach.call(tbl.querySelectorAll("thead th"), function (x) { x.removeAttribute("data-sort"); });
   }
+  /* ---- data card: a short dialog beside the click. o = { title, sub, det, rows: [{ l, v, d, g }] } ---- */
+  var PK = null;
+  function peekClose() { if (!PK) return; PK.el.remove(); PK = null; }
+  function peek(o, x, y) {
+    peekClose();
+    var el = document.createElement("div"); el.className = "peek"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", o.title);
+    el.innerHTML = '<div class="pk-h"><div><b>' + esc(o.title) + "</b>" + (o.sub ? '<span class="small muted">' + esc(o.sub) + "</span>" : "") + '</div><button type="button" class="pk-x" aria-label="Close"><i class="ti ti-x"></i></button></div><div class="pk-b"><table class="nosort"><tbody>' +
+      o.rows.map(function (r) { return "<tr><td>" + esc(r.l) + '</td><td class="pk-v ' + (r.g || "") + '">' + esc(r.v) + "</td>" + (o.det ? '<td class="pk-d">' + esc(r.d || "") + "</td>" : "") + "</tr>"; }).join("") + "</tbody></table></div>";
+    document.body.appendChild(el); PK = { el: el };
+    if (window.innerWidth > 600) {
+      var w = el.offsetWidth, h = el.offsetHeight, L = x + 14, T = y - 20; if (L + w > window.innerWidth - 10) L = x - w - 14;
+      el.style.left = Math.max(10, L) + "px"; el.style.top = Math.max(10, Math.min(T, window.innerHeight - h - 10)) + "px";
+    }
+    el.querySelector(".pk-x").onclick = peekClose;
+  }
+  document.addEventListener("pointerdown", function (ev) { if (PK && !PK.el.contains(ev.target)) peekClose(); }, true);
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && PK) { ev.preventDefault(); ev.stopPropagation(); peekClose(); } }, true);
+  window.addEventListener("resize", function () { peekClose(); });
+  /* tables that take the click: report tables whose rows do nothing else */
+  function markPeek(root) {
+    Array.prototype.forEach.call(root.querySelectorAll("#v-dash table, #v-kpiw table, #v-stctl table"), function (t) {
+      if (t._pk || t.closest("#printArea, .rep, .iv-page, form") || !t.tHead || !t.tBodies[0]) return; t._pk = true;
+      var own = t.tBodies[0].querySelector("tr.click, input, select, textarea, button, tr[data-open]") || [].some.call(t.tBodies[0].rows, function (r) { return r.onclick || r.style.cursor === "pointer"; });
+      if (own || t.matches(".perm") || (!t.matches(".heat") && t.tHead.rows[t.tHead.rows.length - 1].cells.length < 3)) return;
+      t.classList.add("pk");
+    });
+  }
+  function rowCard(tr, td, x, y) {
+    var t = tr.closest("table"), P = tr.closest(".panel"), hd = P && P.querySelector("h2, h3"), sub = hd ? hd.textContent.replace(/[▾▸]/g, "").trim() : "", out = [], det = false;
+    if (t.matches(".heat")) {
+      if (!td || td.tagName !== "TD") return; var all = 0, v = +td.textContent || 0;
+      [].forEach.call(t.tBodies[0].querySelectorAll("td"), function (q) { all += +q.textContent || 0; });
+      var hr = ("0" + (td.cellIndex - 1)).slice(-2) + ":00";
+      return peek({ title: tr.cells[0].textContent + " " + hr, sub: sub, rows: [{ l: "Sessions", v: n0(v) }, { l: "Share of all sessions", v: pct(all ? v / all : NaN) }] }, x, y);
+    }
+    var heads = []; [].forEach.call(t.tHead.querySelectorAll("th"), function (h) { var c = headerIndex(h); if (c >= 0) heads[c] = h.textContent.trim(); });
+    var cells = [], c0 = 0; [].forEach.call(tr.cells, function (q) { cells[c0] = q; c0 += q.colSpan || 1; });
+    var tx = function (q) { var a = q.querySelector("small.avg"), s = q.textContent.trim(), z = a ? a.textContent.trim() : ""; return [z ? s.slice(0, s.length - z.length).trim() : s, z]; };
+    var idc = /ID$/.test(heads[0] || "") && cells[1], title = tx(cells[0])[0] + (idc ? " · " + tx(cells[1])[0] : "");
+    cells.forEach(function (q, i) {
+      if (!i || (idc && i === 1)) return; var a = tx(q), g = /(^| )(g|G)( |$)/.test(q.className) ? "g" : /(^| )(a|A)( |$)/.test(q.className) ? "a" : /(^| )(r|R)( |$)/.test(q.className) ? "r" : "";
+      if (a[1]) det = true; out.push({ l: heads[i] || "", v: a[0] || "—", d: a[1], g: g });
+    });
+    try { JSON.parse(tr.getAttribute("data-more") || "[]").forEach(function (r) { if (r[2]) det = true; out.push({ l: r[0], v: r[1], d: r[2] }); }); } catch (e) {}
+    var pt = tr.getAttribute("data-pt"); peek({ title: pt ? pt + " · " + title : title, sub: sub, rows: out, det: det }, x, y);
+  }
+  document.addEventListener("click", function (ev) {
+    var tr = ev.target.closest && ev.target.closest("table.pk tbody tr"); if (!tr || ev.defaultPrevented || ev.target.closest("a, button, input, select, label, summary")) return;
+    if (tr.matches(".sec, .lh-st") || (tr.cells.length === 1 && tr.cells[0].colSpan > 1) || String(window.getSelection() || "").length) return;
+    rowCard(tr, ev.target.closest("td"), ev.clientX, ev.clientY);
+  });
   function markSortable(root) {
+    markPeek(root || document);
     Array.prototype.forEach.call((root || document).querySelectorAll("table"), function (tbl) {
       if (tbl.closest(NO_SORT) || tbl.matches(NO_SORT) || tbl.closest("#printArea, .rep, .iv-page") || !tbl.tHead || !tbl.tBodies[0] || tbl.tBodies[0].rows.length < 2) return;
       Array.prototype.forEach.call(tbl.tHead.querySelectorAll("th"), function (th) { if (th.textContent.trim() && (th.colSpan || 1) === 1) th.classList.add("sortable"); });
@@ -3941,6 +4044,77 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (!(a >= 9 && a <= 15 && b >= 102 && b <= 108)) throw far;
     return [+a.toFixed(6), +b.toFixed(6)];
   }
+  /* ---- share station locations: names, road and map links only — never revenue or rank ---- */
+  function shName(s) { return String(s.name || s.short).replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s*-\s+/g, " - ").replace(/\s+/g, " ").trim(); }
+  function shUrl(l) { return "https://maps.google.com/?q=" + l.lat.toFixed(6) + "," + l.lng.toFixed(6); }
+  function shPicked() { return [].map.call($("shList").querySelectorAll("input:checked"), function (c) { var s = S.cfg.stById[c.value]; return { s: s, l: stLoc(s) }; }); }
+  function shText(P) {
+    return "VET ENERGY - EV charging station" + (P.length > 1 ? "s (" + P.length + ")" : "") + "\n\n" + P.map(function (p, i) {
+      return (P.length > 1 ? i + 1 + ". " : "") + shName(p.s) + (p.s.nr ? " (" + p.s.nr + ")" : "") + (p.s.opened && p.s.opened > today() ? " - opens " + fDate(p.s.opened) : "") + "\n" + shUrl(p.l);
+    }).join("\n\n");
+  }
+  /* real driving times between all stations, asked once per visit; straight-line distance is only the fallback */
+  var SH = { d: null, at: {}, wait: null };
+  function shTimes(all) {
+    if (SH.wait) return SH.wait;
+    all.forEach(function (s, i) { SH.at[s.id] = i; });
+    return SH.wait = new Promise(function (ok) {
+      setTimeout(ok, 6000);
+      fetch("https://router.project-osrm.org/table/v1/driving/" + all.map(function (s) { var l = stLoc(s); return l.lng.toFixed(5) + "," + l.lat.toFixed(5); }).join(";") + "?annotations=duration").then(function (r) { return r.json(); }).then(function (j) { if (j && j.code === "Ok") SH.d = j.durations; }).catch(function () {}).then(ok);
+    });
+  }
+  /* one Google Maps link with every stop, in the order that takes the least driving time (up to 11 stops, so every order can be weighed) */
+  function shRouteUrl(P) {
+    var n = P.length, d = P.map(function (a) { return P.map(function (b) {
+      var t = SH.d && SH.d[SH.at[a.s.id]] ? SH.d[SH.at[a.s.id]][SH.at[b.s.id]] : null; if (typeof t === "number") return t;
+      var x = (a.l.lng - b.l.lng) * Math.cos(a.l.lat * Math.PI / 180), y = a.l.lat - b.l.lat; return Math.sqrt(x * x + y * y) * 8000;
+    }); }), full = (1 << n) - 1, C = [], B = [], m, i, k;
+    for (m = 1; m <= full; m++) { C[m] = []; B[m] = []; for (i = 0; i < n; i++) { if (!(m >> i & 1)) continue; var pm = m & ~(1 << i); if (!pm) { C[m][i] = 0; B[m][i] = -1; continue; } C[m][i] = Infinity; for (k = 0; k < n; k++) if (pm >> k & 1 && C[pm][k] + d[k][i] < C[m][i]) { C[m][i] = C[pm][k] + d[k][i]; B[m][i] = k; } } }
+    var e = 0, o = []; for (i = 1; i < n; i++) if (C[full][i] < C[full][e]) e = i;
+    for (m = full; e >= 0;) { o.unshift(P[e]); k = B[m][e]; m &= ~(1 << e); e = k; }
+    var at = o.map(function (p) { return p.l.lat.toFixed(6) + "," + p.l.lng.toFixed(6); });
+    return "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + at[0] + "&destination=" + at[at.length - 1] + (at.length > 2 ? "&waypoints=" + at.slice(1, -1).join("%7C") : "");
+  }
+  function shKml(P) {
+    var x = function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }, st = {}, body = P.map(function (p) {
+      var g = typeGroup(p.s.type), k = "t" + (g || "Other").replace(/[^A-Za-z]/g, ""), c = (SM_PC[g] || "#667085").slice(1);
+      st[k] = "ff" + c.slice(4, 6) + c.slice(2, 4) + c.slice(0, 2);   // KML colours are written blue-green-red
+      return "<Placemark><name>" + x(shName(p.s)) + "</name><description>" + x([p.s.id, p.s.province, p.s.nr].filter(Boolean).join(" · ")) + "</description><styleUrl>#" + k + "</styleUrl><Point><coordinates>" + p.l.lng.toFixed(6) + "," + p.l.lat.toFixed(6) + ",0</coordinates></Point></Placemark>";
+    }).join("\n");
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>VET ENERGY charging stations</name>\n' + Object.keys(st).map(function (k) { return '<Style id="' + k + '"><IconStyle><color>' + st[k] + "</color><Icon><href>https://maps.google.com/mapfiles/kml/paddle/wht-blank.png</href></Icon></IconStyle></Style>"; }).join("") + "\n" + body + "\n</Document></kml>";
+  }
+  function shCopyText(t, done) {
+    var old = function () { var a = document.createElement("textarea"), ok = false; a.value = t; a.style.cssText = "position:fixed;opacity:0"; $("dlgShare").appendChild(a); a.select(); try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); $("shMsg").textContent = ok ? done : "Your browser blocked copying. Use Excel or .kml instead."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { $("shMsg").textContent = done; }).catch(old); else old();
+  }
+  function shareOpen(ids) {
+    var all = S.data.stations.filter(stLoc);
+    $("shList").innerHTML = all.map(function (s) { return '<label class="small"><input type="checkbox" value="' + esc(s.id) + '"' + (ids.indexOf(s.id) >= 0 ? " checked" : "") + "> " + esc(s.short) + (s.nr ? ' <span class="muted">' + esc(s.nr) + "</span>" : "") + "</label>"; }).join("");
+    var ready = false;
+    var upd = function () {
+      var n = shPicked().length; $("shN").textContent = n + " station" + (n === 1 ? "" : "s") + " selected"; $("shMsg").textContent = "";
+      ["shGo", "shCopy", "shXls", "shKml"].forEach(function (b) { $(b).disabled = !n; });
+      $("shRoute").disabled = n < 2 || n > 11 || !ready; $("shRoute").title = n > 11 ? "Google Maps takes up to 11 stops in one route" : n < 2 ? "Tick at least 2 stations" : "";
+    };
+    var file = "VET_Station_Locations_" + today(), setAll = function (on) { $("shList").querySelectorAll("input").forEach(function (c) { c.checked = on; }); upd(); };
+    $("shList").onchange = upd; $("shAll").onclick = function () { setAll(true); }; $("shNone").onclick = function () { setAll(false); };
+    $("shClose").onclick = function () { $("dlgShare").close(); };
+    $("shGo").hidden = !navigator.share; $("shCopy").classList.toggle("ghost", !!navigator.share);
+    $("shGo").onclick = function () { navigator.share({ title: "VET ENERGY charging stations", text: shText(shPicked()) }).catch(function (e) { if (!e || e.name !== "AbortError") $("shMsg").textContent = "Sharing didn't open. Use Copy list and paste it instead."; }); };
+    $("shCopy").onclick = function () { shCopyText(shText(shPicked()), "Copied. Paste it into Telegram, WhatsApp or an email."); };
+    $("shRoute").onclick = function () { shCopyText(shRouteUrl(shPicked()), "Route link copied. It opens in Google Maps with every stop."); };
+    $("shXls").onclick = function () {
+      var ws = XLSX.utils.aoa_to_sheet([["ID", "Station", "Type", "Province", "National road", "Latitude", "Longitude", "Google Maps"]].concat(shPicked().map(function (p) { return [p.s.id, shName(p.s), p.s.type || "", p.s.province || "", p.s.nr || "", p.l.lat, p.l.lng, shUrl(p.l)]; })));
+      ws["!cols"] = [8, 46, 10, 24, 14, 12, 12, 46].map(function (w) { return { wch: w }; });
+      var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Station locations"); xlSave(wb, file + ".xlsx"); $("shMsg").textContent = "Excel file downloaded.";
+    };
+    $("shKml").onclick = function () {
+      var u = URL.createObjectURL(new Blob([shKml(shPicked())], { type: "application/vnd.google-earth.kml+xml" })), a = document.createElement("a");
+      a.href = u; a.download = file + ".kml"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); $("shMsg").textContent = "Map file downloaded. Open it in Google Earth, or import it in Google My Maps.";
+    };
+    upd(); $("dlgShare").showModal();
+    shTimes(all).then(function () { ready = true; var m = $("shMsg").textContent; upd(); $("shMsg").textContent = m; });
+  }
   /* rank of every station by average daily revenue over the last 7 days with sales data (1 = highest) */
   function scRank() {
     var sr = S.data.salesRange || {}, last = sr.last || "", key = last + "|" + (S.sales ? S.sales.to + S.sales.from : "") + "|" + S.data.stations.length;
@@ -3987,12 +4161,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (pins.length > 1 && !all && SC.group === "nr") { var by = {}; pins.forEach(function (p) { nrs(p.s).forEach(function (r) { (by[r] = by[r] || []).push(p); }); }); Object.keys(by).sort(function (a, b) { return (parseInt(a.slice(2), 10) - parseInt(b.slice(2), 10)) || (a < b ? -1 : 1); }).forEach(function (r) { if (by[r].length > 1) roads.push({ nr: r, pins: by[r] }); }); }
     else if (pins.length > 1 && !all) { var common = nrs(pins[0].s).filter(function (r) { return pins.every(function (p) { return nrs(p.s).indexOf(r) >= 0; }); }); if (common.length) roads.push({ nr: common[0], pins: pins }); }
     else if (all && SC.group === "nr") { var seen = {}; pins.forEach(function (p) { nrs(p.s).forEach(function (r) { (seen[r] = seen[r] || []).push(p); }); }); Object.keys(seen).sort().forEach(function (r) { if (seen[r].length > 1) roads.push({ nr: r, pins: seen[r] }); }); }
-    box.innerHTML = '<div class="section-title" style="margin:' + (shut ? "0" : "0 0 8px") + '"><h3 style="margin:0"><i class="ti ti-map-pin"></i> ' + (all ? "All stations" : group ? pins.length + " selected stations" : "Location · " + esc(list[0] ? list[0].short : "")) + '</h3><div class="inrow">' + (shut ? "" : '<button type="button" class="btn ghost small" id="scMapAll">' + (all ? "Show selected only" : "Show all stations") + "</button>") + '<button type="button" class="btn ghost small" id="scMapFold" aria-expanded="' + !shut + '"><i class="ti ti-chevron-' + (shut ? "down" : "up") + '"></i> ' + (shut ? "Show map" : "Hide map") + "</button></div></div>" + (shut ? "" :
+    box.innerHTML = '<div class="section-title" style="margin:' + (shut ? "0" : "0 0 8px") + '"><h3 style="margin:0"><i class="ti ti-map-pin"></i> ' + (all ? "All stations" : group ? pins.length + " selected stations" : "Location · " + esc(list[0] ? list[0].short : "")) + '</h3><div class="inrow">' + (shut ? "" : '<button type="button" class="btn ghost small" id="scMapAll">' + (all ? "Show selected only" : "Show all stations") + "</button>") + (pins.length ? '<button type="button" class="btn ghost small" id="scMapShare"><i class="ti ti-share"></i> Share</button>' : "") + '<button type="button" class="btn ghost small" id="scMapFold" aria-expanded="' + !shut + '"><i class="ti ti-chevron-' + (shut ? "down" : "up") + '"></i> ' + (shut ? "Show map" : "Hide map") + "</button></div></div>" + (shut ? "" :
       (pins.length ? '<div id="scMapBox"' + (pins.length === 1 ? ' class="one"' : "") + "></div>" : "") +
       (pins.length > 1 ? '<div class="small muted sm-key">' + Object.keys(types).map(function (t) { return "<span><i style=\"background:" + (SM_PC[t] || "#667085") + '"></i>' + esc(t) + "</span>"; }).join("") + (roads.length ? '<span><i style="background:#f59e0b;border-radius:2px;width:18px;height:6px"></i>' + esc(roads.map(function (r) { return r.nr; }).join(", ")) + "</span>" : "") + "</div>" : "") +
       (nTot ? '<p class="small muted" style="margin:6px 0 0">Number in each pin = rank by average daily revenue, ' + fDate(RK.from) + " – " + fDate(RK.to) + " (1 = highest of " + nTot + " stations).</p>" : "") +
       (none.length ? '<p class="small" style="margin:8px 0 0;color:var(--warn)">No location yet: ' + esc(none.map(function (s) { return s.short; }).join(", ")) + "</p>" : ""));
     $("scMapFold").onclick = function () { try { localStorage.setItem("dor.fold.scMap", shut ? "1" : "0"); } catch (e) {} SC.mapShut = !shut; drawScMap(); };
+    if ($("scMapShare")) $("scMapShare").onclick = function () { shareOpen(pins.map(function (p) { return p.s.id; })); };
     if (shut) return;
     $("scMapAll").onclick = function () { SC.mapAll = !SC.mapAll; drawScMap(); };
     if (!pins.length) return;
@@ -4877,15 +5052,16 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var cell = function (r) { return r.pct === "" ? '<td class="muted small" colspan="2">' + esc(r.note) + "</td>" : '<td class="rag ' + (r.rag || "") + '">' + pct(r.pct) + '</td><td class="num">' + (r.usd ? n0(r.usd) : "—") + "</td>"; };
     var h = '<div class="section-title" style="margin:14px 0 6px"><h3 style="margin:0">Last 6 months — ' + esc(ml(months[0]) + " to " + ml(months[5])) + '</h3><div class="inrow"><button class="btn ghost small" type="button" id="lossClr">Clear selection</button><button class="btn ghost small" type="button" id="lossX"><i class="ti ti-file-spreadsheet"></i> Export (.xlsx)</button></div></div>' +
       (window.Chart ? '<div style="height:220px;margin-bottom:10px"><canvas id="kcLossTrend"></canvas></div>' : "") +
-      '<table class="nosort"><thead><tr><th>Station</th><th>Month</th><th class="num">Billed kWh</th><th class="num">Delivered kWh</th><th class="num">Lost kWh</th><th>Loss %</th><th class="num">Loss (USD)</th></tr></thead><tbody>';
+      '<div class="tbl-wrap"><table class="nosort loss-hist"><thead><tr><th>Month</th><th class="num">Billed kWh</th><th class="num">Delivered kWh</th><th class="num">Lost kWh</th><th>Loss %</th><th class="num">Loss (USD)</th></tr></thead><tbody>';
     H.forEach(function (st) {
-      st.rows.forEach(function (r, i) {
-        h += "<tr>" + (i === 0 ? '<td rowspan="' + (st.rows.length + 2) + '" style="vertical-align:top"><b>' + esc(st.id + " · " + st.name) + "</b></td>" : "") + "<td>" + esc(ml(r.m)) + '</td><td class="num">' + (r.billed === "" ? "—" : n0(r.billed)) + '</td><td class="num">' + (r.del === "" ? "—" : n0(r.del)) + '</td><td class="num">' + (r.lost === "" ? "—" : n0(r.lost)) + "</td>" + cell(r) + "</tr>";
+      h += '<tr class="lh-st"><td colspan="6">' + esc(st.id + " · " + st.name) + "</td></tr>";
+      st.rows.forEach(function (r) {
+        h += '<tr data-pt="' + esc(st.id + " · " + st.name) + '"><td>' + esc(ml(r.m)) + '</td><td class="num">' + (r.billed === "" ? "—" : n0(r.billed)) + '</td><td class="num">' + (r.del === "" ? "—" : n0(r.del)) + '</td><td class="num">' + (r.lost === "" ? "—" : n0(r.lost)) + "</td>" + cell(r) + "</tr>";
       });
-      h += '<tr class="total"><td>6 months' + (st.tot.n < 6 ? " (" + st.tot.n + " scored)" : "") + '</td><td class="num">' + n0(st.tot.billed) + '</td><td class="num">' + n0(st.tot.del) + '</td><td class="num">' + n0(st.tot.lost) + "</td><td>" + pct(st.tot.pct) + '</td><td class="num">' + n0(st.tot.usd) + "</td></tr>";
-      var so = st.since; h += '<tr class="total"><td title="Every bill since the first one, where sales data covers its days">Since opening' + (so.n ? " · " + so.n + " bill" + (so.n > 1 ? "s" : "") + (so.first ? " from " + fDate(so.first) : "") : "") + '</td><td class="num">' + (so.n ? n0(so.billed) : "—") + '</td><td class="num">' + (so.n ? n0(so.del) : "—") + '</td><td class="num">' + (so.n ? n0(so.lost) : "—") + "</td><td>" + (so.n ? pct(so.pct) : "—") + '</td><td class="num muted">—</td></tr>';
+      h += '<tr class="total" data-pt="' + esc(st.id + " · " + st.name) + '"><td>6 months' + (st.tot.n < 6 ? " (" + st.tot.n + " scored)" : "") + '</td><td class="num">' + n0(st.tot.billed) + '</td><td class="num">' + n0(st.tot.del) + '</td><td class="num">' + n0(st.tot.lost) + "</td><td>" + pct(st.tot.pct) + '</td><td class="num">' + n0(st.tot.usd) + "</td></tr>";
+      var so = st.since; h += '<tr class="total" data-pt="' + esc(st.id + " · " + st.name) + '"><td title="Every bill since the first one, where sales data covers its days">Since opening' + (so.n ? '<small class="avg">' + so.n + " bill" + (so.n > 1 ? "s" : "") + (so.first ? " from " + fDate(so.first) : "") + "</small>" : "") + '</td><td class="num">' + (so.n ? n0(so.billed) : "—") + '</td><td class="num">' + (so.n ? n0(so.del) : "—") + '</td><td class="num">' + (so.n ? n0(so.lost) : "—") + "</td><td>" + (so.n ? pct(so.pct) : "—") + '</td><td class="num muted">—</td></tr>';
     });
-    h += "</tbody></table><p class=\"small muted\" style=\"margin:6px 0 0\">Loss % = 1 − delivered kWh ÷ billed kWh, per billing month (same as KPI C4). When a bill has its meter read dates, delivered kWh is counted between those dates; otherwise over the calendar month. Since opening = all bills whose days have sales data. Loss (USD) = the bill × loss %. Months without a bill are left out of the 6-month total. A large swing between two months is often the bill period not matching the calendar month; on the chart, values below −50% or above 100% are drawn at the edge as triangles.</p>";
+    h += "</tbody></table></div><p class=\"small muted\" style=\"margin:6px 0 0\">Loss % = 1 − delivered kWh ÷ billed kWh, per billing month (same as KPI C4). When a bill has its meter read dates, delivered kWh is counted between those dates; otherwise over the calendar month. Since opening = all bills whose days have sales data. Loss (USD) = the bill × loss %. Months without a bill are left out of the 6-month total. A large swing between two months is often the bill period not matching the calendar month; on the chart, values below −50% or above 100% are drawn at the edge as triangles.</p>";
     box.innerHTML = h;
     $("lossClr").onclick = function () { KS.lossSel = []; $("kcLoss").querySelectorAll("[data-lossst]").forEach(function (tr) { tr.classList.remove("sel"); tr.querySelector("input").checked = false; }); drawLossHist(K); };
     $("lossX").onclick = function () { exportLoss(K); };
@@ -6204,9 +6380,14 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       return { total: tr.classList.contains("total"), cells: [].map.call(tr.children, function (td) {
         var cls = td.className || "", g = / g\b|^g\b/.test(cls) ? "G" : / a\b|^a\b/.test(cls) ? "A" : / r\b|^r\b/.test(cls) ? "R" : "";
         var chip = td.querySelector(".chip"); if (chip) g = chip.classList.contains("ok") ? "G" : chip.classList.contains("warn") ? "A" : chip.classList.contains("crit") || chip.classList.contains("bad") ? "R" : g;
-        return { t: td.textContent.trim(), span: +(td.getAttribute("colspan") || 1), num: cls.indexOf("num") >= 0, g: g };
+        var av = td.querySelector("small.avg"), tx = td.textContent.trim(); if (av) { tx = tx.slice(0, tx.length - av.textContent.trim().length).trim(); }
+        return { t: tx, avg: av ? av.textContent.replace("/day", "").trim() : null, span: +(td.getAttribute("colspan") || 1), num: cls.indexOf("num") >= 0, g: g };
       }) };
     });
+    for (var j = head.length - 1; j > 0; j--) if (rows.some(function (r) { return r.cells[j] && r.cells[j].avg !== null; })) {
+      head.splice(j + 1, 0, head[j] + " / day");
+      rows.forEach(function (r) { if (r.cells[j]) r.cells.splice(j + 1, 0, { t: r.cells[j].avg || "", span: 1, num: true, g: "" }); });
+    }
     return { head: head, rows: rows };
   }
   function cellNum(t) {
