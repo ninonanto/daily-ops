@@ -447,6 +447,9 @@ body.printing-dash .group-label { background: none !important; border-left-width
 .sc-top:not(:has(#scMapBox)) { align-items: start; }
 .sc-top > #scMap { display: flex; flex-direction: column; min-width: 0; } .sc-top > #scMap > * { flex: none; } .sc-top > #scMap > #scMapBox { flex: 1 0 auto; } .sc-top #scMapBox.one { height: 270px; }
 #scInfo > .panel { height: 100%; } #scInfo .sc-head { flex-direction: column; gap: 14px; } #scInfo .sc-head > .inrow { flex-direction: column; align-items: stretch; width: 100%; } #scInfo .sc-head .btn { text-align: left; } #scInfo .sc-sub { line-height: 1.9; }
+.sc-main.upc > .sc-top { display: none; } .up-k { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); } .up-k .kpi { min-height: 0; } #scUpc[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); } .up-t td { vertical-align: top; } .up-t td:first-child { white-space: normal; min-width: 150px; } .up-n { white-space: normal !important; min-width: 190px; max-width: 320px; } .up-t td:nth-child(2) { white-space: normal; } .up-p { display: flex; align-items: center; gap: 8px; min-width: 130px; } .up-p .sc-bar { flex: 1; margin: 0; } .up-c { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; } .up-c input { width: auto; min-height: 0; margin: 3px 0 0; }
+.sc-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; } .sc-count, .sc-count .g { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; } .sc-count { font-size: 13.5px; } .sc-count .g { border-left: 1px solid var(--line); padding-left: 14px; } .sc-count .it { white-space: nowrap; } .sc-count .it i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+@media (max-width: 600px) { .sc-count .g { border-left: 0; padding-left: 0; width: 100%; } }
 .sc-seg.sc-parts { margin: 0; } #scTabs:empty { display: none; } #scBody > :first-child { margin-top: 0 !important; }
 @media (max-width: 1100px) { .sc-top { grid-template-columns: minmax(0, 1fr); } #scInfo .sc-head > .inrow { flex-direction: row; flex-wrap: wrap; } }
 /* ---- v2.5: glass. The photo (if any) sits blurred behind the page under a veil that keeps text readable; panels are frosted.
@@ -739,6 +742,11 @@ table.pk tbody tr { cursor: pointer; } table.pk tbody tr.lh-st, table.pk tbody t
 </dialog>
 
 <!-- payment status of a bill, expense or invoice -->
+<dialog id="dlgUpc" style="width:min(520px, 96vw)">
+  <div class="dlg-head"><h2 id="upcT">Open as station</h2><button class="btn ghost small" type="button" id="upcX">Close</button></div>
+  <div class="dlg-body" id="upcB"></div>
+  <div class="dlg-foot"><span></span><span class="inrow"><button class="btn ghost" type="button" id="upcC">Cancel</button><button class="btn" type="button" id="upcGo">Continue to the station form</button></span></div>
+</dialog>
 <dialog id="dlgShare" style="width:min(720px, 96vw)">
   <div class="dlg-head"><h2 id="shTitle">Share station locations</h2><button class="btn ghost small" type="button" id="shClose">Close</button></div>
   <div class="dlg-body">
@@ -912,7 +920,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   /* ---------------- API ---------------- */
   /* loading bar: shown while any request to the Google Sheet is running */
   var LB = { n: 0, what: {} };
-  var LB_TEXT = { setPayment: "Saving payment", pwForgot: "Sending code", pwReset: "Saving password", bootstrap: "Loading data", sales: "Loading sales", save: "Saving", saveStation: "Saving station", saveUser: "Saving user", savePerms: "Saving permissions", void: "Saving",
+  var LB_TEXT = { setPayment: "Saving payment", pwForgot: "Sending code", pwReset: "Saving password", bootstrap: "Loading data", upcoming: "Reading the project file", sales: "Loading sales", save: "Saving", saveStation: "Saving station", saveUser: "Saving user", savePerms: "Saving permissions", void: "Saving",
     importSales: "Importing sales", auditLog: "Loading audit log", payroll: "Updating payroll", login: "Signing in", changePassword: "Saving password", issueInvoice: "Issuing invoice" };
   function loadBar(action, on) {
     var t = LB_TEXT[action] || (/^save|^import|^issue|^void/i.test(action) ? "Saving" : "Working");
@@ -2936,6 +2944,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       { k: "hrs", l: "Operating hrs/day", t: "num" }, { k: "target", l: "Monthly revenue target (USD)", t: "num", hint: "Default for months without a Sales target line" },
       { k: "active", l: "Active (Y / N)", t: "select", req: 1, opts: function () { return ["Y", "N"]; }, get: function (r) { return r.active ? "Y" : "N"; }, hint: "N = closed; kept in history and reports" },
       { k: "loc", l: "Location (latitude, longitude)", t: "text", w: 3, get: function (r) { var l = stLoc(r); return l ? l.lat + ", " + l.lng : ""; }, hint: "In Google Maps, right-click the station and click the numbers to copy them, then paste here. Empty = not on the map." },
+      { k: "project", l: "Upcoming project", t: "select", w: 3, opts: function () { return UPC.d ? UPC.d.rows.filter(function (x) { return !upcStation(x); }).map(upcKey) : []; }, hint: "Optional. Links this station to its row in Project Progress Update, so it is not listed as upcoming as well. The link is saved here; that file is never changed." },
       { k: "notes", l: "Notes", t: "long", w: 3 }
     ] };
   var STAFF_POS = ["Station supervisor", "Station attendant", "Technician", "Cashier", "Security guard", "Cleaner", "Other"];
@@ -4149,6 +4158,99 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       next().catch(function (e) { $("otSave").disabled = false; $("otMsg").textContent = errText(e); setSync("err", "Save failed " + timeNow()); });
     };
   }
+  /* ---- Upcoming stations: read from the "Project Progress Update" Google Sheet. The site only reads that file;
+     which project became which station is kept on our own Stations tab (Project column) ---- */
+  var UPC = { d: null, err: "", busy: false, q: "", st: "" };
+  function upcCan() { return S.role === "admin" || lvl("stperf") >= 1 || canEdit("stedit"); }
+  function upcLoad(fresh) {
+    if (UPC.busy || !upcCan()) return; UPC.busy = true; UPC.err = "";
+    api({ action: "upcoming", fresh: !!fresh }).then(function (j) { UPC.d = upcParse(j); }).catch(function (e) { UPC.err = e && e.code === "upc" ? e.detail : "The project file couldn't be read just now."; }).then(function () { UPC.busy = false; if ($("v-stctl") && !$("v-stctl").hidden) renderStCtl(); });
+  }
+  function upcDate(t) { var m = /^(\d{1,2})[\/\- ]([A-Za-z]{3})[a-z]*[\/\- ](\d{2,4})$/.exec(String(t || "").trim()), i = m ? MON.map(function (x) { return x.toLowerCase(); }).indexOf(m[2].toLowerCase()) : -1; return i < 0 ? "" : (m[3].length === 2 ? "20" + m[3] : m[3]) + "-" + ("0" + (i + 1)).slice(-2) + "-" + ("0" + m[1]).slice(-2); }
+  function upcParse(j) {
+    var a = j.head[0].map(function (x) { return String(x).trim().toLowerCase(); }), b = j.head[1].map(function (x) { return String(x).trim().toLowerCase(); });
+    var at = function (H, t) { return H.indexOf(t); }, c = { code: at(a, "project code"), name: at(a, "project name"), prov: at(b, "province"), loc: at(a, "google map link"), type: at(a, "project type"), qty: at(b, "qty"), kw: at(b, "kw"), tsr: at(b, "tsr"), ccs: at(b, "gun_ccs2"), gbt: at(b, "gun_gb/t"),
+      signed: at(a, "signed date"), launch: at(a, "est. launch date"), finish: at(a, "est finished date"), status: at(a, "project status"), stage: at(a, "project stage"), pct: at(a, "% completion"), note: at(a, "remark") };
+    if ([c.name, c.type, c.status].some(function (i) { return i < 0; })) throw { code: "upc", detail: "The column titles in the project file have changed, so it can't be read safely. Tell the Admin." };
+    var rows = j.rows.map(function (r) {
+      var x = {}; Object.keys(c).forEach(function (k) { x[k] = c[k] < 0 ? "" : String(r[c[k]] || "").replace(/[\u200b]/g, "").trim(); });
+      x.launch = upcDate(x.launch); x.finish = upcDate(x.finish); x.type = /hsp/i.test(x.type) ? "VET HSP" : x.type.toUpperCase(); x.p = x.pct === "" ? null : parseFloat(x.pct) / 100; x.open = /^operating/i.test(x.status);
+      try { x.ll = parseLoc(x.loc.replace(/\s*-\s*Google Maps\s*$/i, "")); } catch (e) { x.ll = null; }
+      return x;
+    }).filter(function (x) { return x.name && x.type; });
+    return { rows: rows, at: j.at, mod: j.modified, url: j.url };
+  }
+  function upcNorm(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9\u1780-\u17ff]+/g, ""); }
+  function upcKey(x) { return (x.code ? x.code + " | " : "") + x.name; }
+  /* a link holds the project code (when the file has one) and the name, so it survives a code being added or a name being reworded */
+  function upcIs(link, x) { var p = String(link || "").split(" | "), code = p.length > 1 ? p[0] : "", name = p[p.length - 1]; return !!link && ((code && x.code && code === x.code) || upcNorm(name) === upcNorm(x.name)); }
+  function upcStation(x) { return S.data.stations.filter(function (s) { return upcIs(s.project, x); })[0] || null; }
+  function upcNear(x) { if (!x.ll) return null; var best = null, bd = 300; S.data.stations.forEach(function (s) { var l = stLoc(s); if (!l || s.project) return; var dx = (l.lng - x.ll[1]) * Math.cos(l.lat * Math.PI / 180) * 111320, dy = (l.lat - x.ll[0]) * 110570, d = Math.sqrt(dx * dx + dy * dy); if (d < bd) { bd = d; best = s; } }); return best; }
+  function isOpenSt(s) { return s.active && (!s.opened || s.opened <= today()); }
+  /* list = not open yet; chk = where the file and this site disagree */
+  function upcSplit() {
+    var list = [], chk = []; (UPC.d ? UPC.d.rows : []).forEach(function (x) {
+      var s = upcStation(x), n = s ? null : upcNear(x);
+      if (n) chk.push({ x: x, s: n, t: "near" }); else if (s && !x.open && isOpenSt(s)) chk.push({ x: x, s: s, t: "late" }); else if (!s && x.open) chk.push({ x: x, t: "open" });
+      if (!x.open && !(s && isOpenSt(s))) list.push({ x: x, s: s });
+    });
+    list.sort(function (a, b) { return (b.x.p || 0) - (a.x.p || 0) || ((a.x.launch || "9") > (b.x.launch || "9") ? 1 : -1); });
+    return { list: list, chk: chk };
+  }
+  function upcCount() { return UPC.d ? upcSplit().list.filter(function (o) { return !o.s; }).length : null; }
+  function drawUpc() {
+    var box = $("scBody"); if (!box) return; $("scTabs").innerHTML = '<button type="button" class="btn ghost small" id="upBack"><i class="ti ti-arrow-left"></i> Back to stations</button>'; $("upBack").onclick = function () { SC.view = "one"; renderStCtl(); };
+    if (!UPC.d) { box.innerHTML = '<div class="panel"><h2 style="margin-top:0">Upcoming stations</h2><p class="muted">' + (UPC.err ? esc(UPC.err) : "Reading the project file…") + "</p>" + (UPC.err ? '<button type="button" class="btn ghost" id="upAgain">Try again</button>' : "") + "</div>"; if ($("upAgain")) $("upAgain").onclick = function () { upcLoad(true); renderStCtl(); }; return; }
+    var P = upcSplit(), adm = S.role === "admin", td = today(), D = UPC.d, L = P.list.filter(function (o) { return (!UPC.st || o.x.type === UPC.st) && (!UPC.q || (o.x.code + " " + o.x.name + " " + o.x.prov).toLowerCase().indexOf(UPC.q.toLowerCase()) >= 0); });
+    var N = function (f) { return P.list.filter(f).length; }, late = N(function (o) { return o.x.launch && o.x.launch < td && !o.s; }), nS = N(function (o) { return !!o.s; });
+    var kp = function (n, t, c, s) { return '<div class="kpi ' + (c || "plain") + '"><span class="t">' + t + '</span><span class="v">' + n0(n) + "</span>" + (s ? '<span class="s">' + esc(s) + "</span>" : "") + "</div>"; };
+    var h = '<div class="panel"><div class="section-title" style="margin:0 0 8px"><div><h2 style="margin:0">Upcoming stations</h2><div class="sc-sub">From <a href="' + esc(D.url || "#") + '" target="_blank" rel="noopener">Project Progress Update</a>, read only' + (D.mod ? " · file last changed " + fDT(D.mod) : "") + " · read " + fDT(D.at) + '</div></div><div class="inrow noprint"><button type="button" class="btn ghost small" id="upFresh"' + (UPC.busy ? " disabled" : "") + '><i class="ti ti-refresh"></i> Read again</button></div></div>' +
+      '<div class="kpis up-k">' + kp(P.list.length, "Not open yet", "", nS ? nS + " already added here, opening soon" : "") + kp(N(function (o) { return /construction/i.test(o.x.status); }), "Under construction") + kp(N(function (o) { return /not yet/i.test(o.x.status); }), "Not started") + kp(late, "Launch date passed", late ? "a" : "plain") + "</div>" +
+      '<div class="inrow noprint" style="margin:10px 0;gap:8px"><input type="search" id="upQ" placeholder="Search projects…" value="' + esc(UPC.q) + '" style="flex:1 1 180px;max-width:240px"><div class="sc-seg" style="margin:0">' + [["", "All"], ["VET", "VET"], ["PNP", "PNP"], ["VET HSP", "VET HSP"]].map(function (t) { return '<button type="button" data-upt="' + t[0] + '" aria-selected="' + (UPC.st === t[0]) + '">' + t[1] + " " + N(function (o) { return !t[0] || o.x.type === t[0]; }) + "</button>"; }).join("") + "</div></div>" +
+      '<div class="tbl-wrap"><table class="nosort up-t"><thead><tr><th>Project</th><th>Type</th><th>Progress</th><th>Chargers</th><th>Est. launch</th><th>Latest remark</th><th></th></tr></thead><tbody>' +
+      (L.length ? L.map(function (o) {
+        var x = o.x, i = D.rows.indexOf(x), dl = x.launch && x.launch < td && !o.s ? daysBetween(x.launch, td) : 0;
+        return "<tr><td><b>" + esc(x.name) + '</b><div class="small muted">' + esc([x.code || "no code yet", x.prov].join(" · ")) + "</div></td><td>" + esc(x.type) + '</td><td><div class="small">' + esc(x.stage || x.status) + "</div>" + (x.p === null || isNaN(x.p) ? "" : '<div class="up-p"><span class="sc-bar"><i style="width:' + Math.round(x.p * 100) + '%"></i></span><b class="small">' + pct(x.p, 0) + "</b></div>") + "</td><td>" + (x.qty ? esc(x.qty + " × " + x.kw.replace(/\s*&\s*/g, " & ") + " kW") : "—") + '<div class="small muted">' + esc(x.tsr ? "transformer " + x.tsr.toLowerCase().replace("kva", " kVA") : "") + '</div></td><td style="white-space:nowrap">' + (o.s ? fDate(o.s.opened) + '<div class="small muted">date on this site</div>' : x.launch ? fDate(x.launch) + (dl ? '<div><span class="chip warn">' + dl + " day" + (dl > 1 ? "s" : "") + " ago</span></div>" : "") : '<span class="muted">not set</span>') + '</td><td class="small up-n">' + esc(x.note || "—") + "</td><td>" +
+          (o.s ? '<button type="button" class="btn ghost small" data-upst="' + esc(o.s.id) + '">' + esc(o.s.id + " " + o.s.short) + "</button>" : adm ? '<button type="button" class="btn ghost small" data-upo="' + i + '">Open as station</button>' : "") + "</td></tr>";
+      }).join("") : '<tr><td colspan="7" class="muted">No projects match.</td></tr>') + "</tbody></table></div></div>";
+    if (P.chk.length) h += '<div class="panel" style="margin-top:14px"><h3 style="margin-top:0"><i class="ti ti-alert-triangle"></i> The file and this site don\'t agree</h3><div class="tbl-wrap"><table class="nosort up-t"><thead><tr><th>Project in the file</th><th>What to check</th><th></th></tr></thead><tbody>' + P.chk.map(function (o) {
+      var x = o.x, i = D.rows.indexOf(x), t = o.t === "late" ? "Open here as " + o.s.id + " " + o.s.short + (o.s.opened ? " since " + fDate(o.s.opened) : "") + ", but the file still says “" + x.status + "”. The project team should update the file." : o.t === "near" ? "Same place as " + o.s.id + " " + o.s.short + " on this site, but not linked yet." : "Operating in the file, but there is no station for it here.";
+      return "<tr><td><b>" + esc(x.name) + '</b><div class="small muted">' + esc([x.code || "no code yet", x.prov, x.type].join(" · ")) + "</div></td><td>" + esc(t) + "</td><td>" + (o.t === "near" && canEdit("stedit") ? '<button type="button" class="btn ghost small" data-uplk="' + i + '" data-sid="' + esc(o.s.id) + '">Link to ' + esc(o.s.id) + "</button>" : o.t === "open" && adm ? '<button type="button" class="btn ghost small" data-upo="' + i + '">Open as station</button>' : "") + "</td></tr>";
+    }).join("") + "</tbody></table></div></div>";
+    box.innerHTML = h;
+    $("upFresh").onclick = function () { upcLoad(true); drawUpc(); };
+    $("upQ").oninput = function () { UPC.q = this.value; var p = this.selectionStart; drawUpc(); $("upQ").focus(); $("upQ").setSelectionRange(p, p); };
+    box.querySelectorAll("[data-upt]").forEach(function (b) { b.onclick = function () { UPC.st = b.getAttribute("data-upt"); drawUpc(); }; });
+    box.querySelectorAll("[data-upst]").forEach(function (b) { b.onclick = function () { SC.id = b.getAttribute("data-upst"); SC.view = "one"; renderStCtl(); }; });
+    box.querySelectorAll("[data-upo]").forEach(function (b) { b.onclick = function () { upcOpen(D.rows[+b.getAttribute("data-upo")]); }; });
+    box.querySelectorAll("[data-uplk]").forEach(function (b) { b.onclick = function () { openRecord("station", b.getAttribute("data-sid")); var f = $("formRec").elements.project; upcOpt(f, upcKey(D.rows[+b.getAttribute("data-uplk")])); }; });
+  }
+  function upcOpt(sel, v) { if (![].some.call(sel.options, function (o) { return o.value === v; })) sel.add(new Option(v, v)); sel.value = v; }
+  /* launch checks first, then the usual Add station form with what the file knows already filled in */
+  function upcOpen(x) {
+    var C = [["Unit price is set, internal and customer", 1], ["Royalty fee is agreed and in the contract", x.type === "PNP"], ["License and permits are complete", 1], ["Staffing is confirmed", 1], ["Chargers are installed, powered and connected to CMS", 1], ["Location is checked on the map", 1]].filter(function (c) { return c[1]; });
+    $("upcT").textContent = "Open as station: " + x.name;
+    $("upcB").innerHTML = (x.p !== null && x.p < 1 && !x.open ? '<p style="margin-top:0"><span class="chip warn">Not finished in the file</span> The project file says ' + pct(x.p, 0) + " complete (" + esc(x.status) + ").</p>" : "") + "<p>Tick each launch check. The next step is the normal Add station form; nothing is saved until you save there.</p>" +
+      C.map(function (c) { return '<label class="up-c"><input type="checkbox"> <span>' + esc(c[0]) + "</span></label>"; }).join("");
+    var go = $("upcGo"), upd = function () { go.disabled = !!$("upcB").querySelector("input:not(:checked)"); }; upd(); $("upcB").onchange = upd;
+    $("upcX").onclick = $("upcC").onclick = function () { $("dlgUpc").close(); };
+    go.onclick = function () {
+      $("dlgUpc").close(); openRecord("station", null); var e = $("formRec").elements, set = function (k, v) { if (e[k] && v !== "" && v !== null && v !== undefined) e[k].value = v; };
+      set("name", x.name); set("short", x.name.slice(0, 60)); set("type", x.type); set("province", x.prov); if (x.launch >= today()) set("opened", x.launch);
+      var kw = /^\d+$/.test(x.kw) && e["c" + x.kw] ? x.kw : ""; if (kw) set("c" + kw, x.qty);
+      set("ccs", x.ccs); set("gbt", x.gbt); set("kva", (/^(\d+)\s*kva/i.exec(x.tsr) || [])[1]); if (x.ll) set("loc", x.ll[0] + ", " + x.ll[1]);
+      set("notes", (kw || !x.qty ? "" : "Chargers in the project file: " + x.qty + " × " + x.kw + " kW, enter the split above. ") + "Launch checks confirmed " + fDate(today()) + " by " + S.user + ": " + C.map(function (c) { return c[0].charAt(0).toLowerCase() + c[0].slice(1); }).join("; ") + ".");
+      upcOpt(e.project, upcKey(x)); refreshDynamic();
+    };
+    $("dlgUpc").showModal();
+  }
+  /* one line beside the tabs: the whole network by type and by status (not affected by the search box or the ticked stations) */
+  function scCount(list) {
+    var T = {}, soon = [], on = 0, off = []; ["VET", "PNP", "VET HSP"].forEach(function (k) { T[k] = 0; });
+    list.forEach(function (s) { var k = String(s.type || "").trim() || "No type"; T[k] = (T[k] || 0) + 1; if (!s.active) off.push(s.short); else if (s.opened && s.opened > today()) soon.push(s.short + " (" + fDate(s.opened) + ")"); else on++; });
+    var it = function (c, l, n, tip) { return '<span class="it"' + (tip ? ' title="' + esc(tip) + '"' : "") + '><i style="background:' + c + '"></i>' + esc(l) + " <b>" + n0(n) + "</b></span>"; };
+    return '<div class="sc-count"><span class="it"><b>' + n0(list.length) + "</b> stations</span><span class=\"g\">" + Object.keys(T).map(function (k) { return it(k === "No type" ? "#667085" : SM_PC[typeGroup(k)], k, T[k]); }).join("") + '</span><span class="g">' + it("var(--ok)", "Active", on) + (soon.length ? it("var(--warn)", "Opening soon", soon.length, soon.join(", ")) : "") + it("var(--crit)", "Inactive", off.length, off.join(", ")) + "</span>" + (upcCan() ? '<span class="g"><button type="button" class="btn ghost small" id="scUpc" aria-pressed="' + (SC.view === "upc") + '"><i class="ti ti-calendar-event"></i> Upcoming' + (upcCount() === null ? "" : " <b>" + n0(upcCount()) + "</b>") + "</button></span>" : "") + "</div>";
+  }
   function renderStCtl() {
     var el = $("v-stctl"), list = S.data.stations.slice();
     var oldList = el.querySelector(".sc-list"), keepTop = oldList ? oldList.scrollTop : null, keepY = window.scrollY;   // redraws keep the list where it was
@@ -4167,12 +4269,12 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
       gIds[gi] = ids;
       return '<div style="--gc:' + gc + '"><div class="sc-grp"><input type="checkbox" data-pickgrp="' + gi + '" title="Select every station in ' + esc(g[1]) + '"' + (nOn === ids.length ? " checked" : "") + (nOn && nOn < ids.length ? ' data-ind="1"' : "") + '><i class="ti ' + (byRoad ? "ti-road" : g[0] === "VET-owned" ? "ti-building" : g[0] === "HSP" ? "ti-home-share" : "ti-building-store") + '"></i>' + esc(g[1]) + '<span class="cnt">' + it.length + "</span></div>" + it.map(function (s) {
         var on = SC.multi.indexOf(s.id) >= 0;
-        return '<div class="sc-row' + (on ? " picked" : "") + '"><input type="checkbox" data-pick="' + esc(s.id) + '" title="Add to the group view"' + (on ? " checked" : "") + '><button type="button" class="sc-item" data-sc="' + esc(s.id) + '" aria-selected="' + (SC.view !== "group" && s.id === SC.id) + '"><span>' + esc(s.short) + (s.active ? "" : ' <small>(inactive)</small>') + "</span><small>" + esc(s.id) + "</small></button></div>"; }).join("") + "</div>";
+        return '<div class="sc-row' + (on ? " picked" : "") + '"><input type="checkbox" data-pick="' + esc(s.id) + '" title="Add to the group view"' + (on ? " checked" : "") + '><button type="button" class="sc-item" data-sc="' + esc(s.id) + '" aria-selected="' + (SC.view !== "group" && SC.view !== "upc" && s.id === SC.id) + '"><span>' + esc(s.short) + (s.active ? "" : ' <small>(inactive)</small>') + "</span><small>" + esc(s.id) + "</small></button></div>"; }).join("") + "</div>";
     }).join("");
     var nPick = SC.multi.length;
     var pickBar = nPick ? '<div class="sc-pickbar"><b>' + nPick + "</b> selected" + (nPick > 1 ? '<button class="btn" type="button" id="scGrpGo"' + (SC.view === "group" ? " disabled" : "") + '><i class="ti ti-layout-grid"></i> View group</button>' : '<span class="muted">· tick one more to compare</span>') + '<button class="btn ghost" type="button" id="scGrpClr">Clear</button></div>' : '<p class="small muted" style="margin:2px 2px 0">Tick stations (or a whole group) to see them together.</p>';
     el.innerHTML = '<div class="sc-wrap"><div class="panel sc-list noprint">' + (S.role === "admin" ? '<button class="btn" type="button" id="scNew" style="width:100%;margin-bottom:8px">+ Add station</button>' : "") + '<input type="search" id="scQ" placeholder="Search stations…" value="' + esc(SC.q) + '">' +
-      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '"><i class="ti ti-category"></i> Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> Route (NR)</button></div>' + pickBar + (lh || '<p class="muted">No match.</p>') + '</div><div class="sc-main"><div id="scTabs"></div><div class="sc-top"><div class="panel noprint" id="scMap"></div><div id="scInfo"></div></div><div id="scBody"></div></div></div>';
+      '<div class="sc-seg"><span class="small muted">Group by</span><button type="button" data-grp="type" aria-selected="' + !byRoad + '"><i class="ti ti-category"></i> Type</button><button type="button" data-grp="nr" aria-selected="' + byRoad + '"><i class="ti ti-road"></i> Route (NR)</button></div>' + pickBar + (lh || '<p class="muted">No match.</p>') + '</div><div class="sc-main' + (SC.view === "upc" ? " upc" : "") + '"><div class="sc-topbar"><div id="scTabs"></div>' + scCount(list) + '</div><div class="sc-top"><div class="panel noprint" id="scMap"></div><div id="scInfo"></div></div><div id="scBody"></div></div></div>';
     if ($("scNew")) $("scNew").onclick = function () { openRecord("station", null); };
     el.querySelectorAll("[data-grp]").forEach(function (b) { b.onclick = function () { SC.group = b.getAttribute("data-grp"); renderStCtl(); }; });
     $("scQ").oninput = function () { SC.q = this.value; var pos = this.selectionStart; renderStCtl(); var i = $("scQ"); i.focus(); i.setSelectionRange(pos, pos); };
@@ -4183,8 +4285,10 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     el.querySelectorAll("[data-pickgrp]").forEach(function (c) { c.onchange = function () { pickSet(gIds[c.getAttribute("data-pickgrp")] || [], c.checked); }; });
     if ($("scGrpGo")) $("scGrpGo").onclick = function () { SC.view = "group"; renderStCtl(); };
     if ($("scGrpClr")) $("scGrpClr").onclick = function () { SC.multi = []; SC.view = "one"; renderStCtl(); };
-    if (SC.view === "group" && SC.multi.length > 1) drawScGroup(); else drawStCtl();
-    drawScMap();
+    if ($("scUpc")) $("scUpc").onclick = function () { SC.view = SC.view === "upc" ? "one" : "upc"; renderStCtl(); };
+    if (upcCan() && !UPC.d && !UPC.err) upcLoad(false);
+    if (SC.view === "upc") { if (SC.map) { try { SC.map.remove(); } catch (e) {} SC.map = null; } drawUpc(); }
+    else { if (SC.view === "group" && SC.multi.length > 1) drawScGroup(); else drawStCtl(); drawScMap(); }
     if (keepTop !== null) { var nl = el.querySelector(".sc-list"); if (nl) nl.scrollTop = keepTop; if (Math.abs(window.scrollY - keepY) > 1) window.scrollTo(window.scrollX, keepY); }
   }
   /* Station map: positions come from Latitude / Longitude on the Stations tab (Edit station > Location) */
@@ -5709,7 +5813,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var inQ = L.filter(function (a) { return audQ(a) === tq; }).length;
     var capsOpen = (S.data.caps || []).filter(function (c) { return active(c) && !capClosed(c); });
     $("audTiles").innerHTML = [
-      kpi("Audited in " + qTxt(tq), n0(inQ) + " / " + S.data.stations.filter(function (s) { return s.active; }).length, (L.length - inQ) + " station(s) carry an earlier quarter's score", null, "", "plain"),
+      kpi("Audited in " + qTxt(tq), n0(inQ) + " / " + S.data.stations.filter(isOpenSt).length, (L.length - inQ) + " station(s) carry an earlier quarter's score", null, "", "plain"),
       kpi("Average score — " + qTxt(tq), L.length ? pct(sum(L, function (a) { return a.score; }) / L.length) : "—", "network · quarter score, carried until the next audit", null, "", "plain"),
       kpi("Below 80%", n0(L.filter(function (a) { return a.score < 0.8; }).length), "stations — CAP required", null, "", L.some(function (a) { return a.score < 0.7; }) ? "r" : L.some(function (a) { return a.score < 0.8; }) ? "a" : "g"),
       (function () { var A = L.map(appScore).filter(Boolean), v = A.length ? sum(A, function (x) { return x.pct; }) / A.length : NaN; return kpi("Appearance — " + qTxt(tq), pct(v), A.filter(function (x) { return x.pct < 0.8; }).length + " station(s) below 80% · info only", null, "", isNaN(v) ? "plain" : v >= 0.9 ? "g" : v >= 0.8 ? "a" : "r"); })(),
@@ -5732,7 +5836,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var qs = [], q = qOf(todayD()); for (var i = 0; i < 4; i++) { qs.unshift(q); var y = +q.slice(0, 4), n = +q.slice(6); q = n === 1 ? (y - 1) + "-Q4" : y + "-Q" + (n - 1); }
     var by = {}; (S.data.audits || []).forEach(function (a) { if (!active(a) || a.auditStatus === "Draft") return; var k = a.station + "|" + audQ(a); if (!by[k] || audLater(a, by[k])) by[k] = a; });
     var ck = {}; (S.data.checklist || []).forEach(function (it) { ck[it.no] = it; });
-    var items = appItems(), sts = S.data.stations.filter(function (s) { return s.active; });
+    var items = appItems(), sts = S.data.stations.filter(isOpenSt);
     var open = (function () { try { return localStorage.getItem("dor.fold.foldApp") !== "0"; } catch (e) { return true; } })();
     var cell = function (a, prev) { var s = appScore(a); if (!s) return '<td class="num muted">—</td>'; var p = prev ? appScore(prev) : null, d = p ? s.pct - p.pct : 0;
       return '<td class="num"><span class="chip ' + appCls(s.pct) + '" style="cursor:pointer" data-aud="' + esc(a.id) + '" title="' + esc(a.id + " · " + fDate(a.date) + (s.nc.length + s.pc.length ? " · not fully compliant: #" + s.nc.concat(s.pc).join(", #") : "")) + '">' + pct(s.pct, 0) + "</span>" + (p && Math.abs(d) >= 0.005 ? ' <span class="small" style="color:' + (d > 0 ? "var(--ok)" : "var(--crit)") + '">' + (d > 0 ? "▲" : "▼") + Math.round(Math.abs(d) * 100) + "</span>" : "") + "</td>"; };
@@ -7001,7 +7105,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     var avg = L.length ? sum(L, function (a) { return a.score; }) / L.length : NaN;
     var oldest = L.length ? L.reduce(function (p, q) { return p.date < q.date ? p : q; }) : null;
     $("kComp").innerHTML = [
-      kpi("Audit score " + qTxt(cq) + " (avg.)", pct(avg), L.filter(function (a) { return audQ(a) === cq; }).length + " of " + ids.length + " audited this quarter · others carried", null, "", kNum(avg) ? "" : avg >= 0.9 ? "g" : avg >= 0.8 ? "a" : "r"),
+      kpi("Audit score " + qTxt(cq) + " (avg.)", pct(avg), L.filter(function (a) { return audQ(a) === cq; }).length + " of " + ids.filter(function (id) { return isOpenSt(S.cfg.stById[id]); }).length + " audited this quarter · others carried", null, "", kNum(avg) ? "" : avg >= 0.9 ? "g" : avg >= 0.8 ? "a" : "r"),
       kpi("Stations below 80%", n0(L.filter(function (a) { return a.score < 0.8; }).length), "latest audit — CAP required", null, "", L.some(function (a) { return a.score < 0.8; }) ? "r" : "g"),
       (function () { var A = L.map(appScore).filter(Boolean), v = A.length ? sum(A, function (x) { return x.pct; }) / A.length : NaN; return kpi("Appearance (avg.)", pct(v), A.filter(function (x) { return x.pct < 0.8; }).length + " station(s) below 80% · latest audit", null, "", isNaN(v) ? "plain" : v >= 0.9 ? "g" : v >= 0.8 ? "a" : "r"); })(),
       kpi("Open corrective actions", n0(caps.length), caps.filter(function (c) { return c.risk === "High"; }).length + " high risk", null, "", caps.length ? "a" : "g"),
