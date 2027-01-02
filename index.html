@@ -1024,6 +1024,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (!c.auditSign.length) c.auditSign = [{ role: "Auditor", name: "Tun Chandara", title: "ROM" }, { role: "Verified by", name: "Seng DaraVichhay", title: "COO" }];
     if (!c.capStatus.length) c.capStatus = ["Open", "In Progress", "Closed", "Verified"];
     if (!c.docTypes.length) c.docTypes = ["EDC / electricity supply approval", "Ministry (MME) operating approval", "Business licence / patent tax", "Fire safety certificate", "Land / lease agreement", "MOU / partner agreement", "Environmental approval", "Other"];
+    if (!c.docTypes.some(function (t) { return /contract/i.test(t); })) { var oi = c.docTypes.indexOf("Other"); c.docTypes.splice(oi < 0 ? c.docTypes.length : oi, 0, "Contract agreement"); }
     if (!c.expCats.length) c.expCats = ["Rent / land lease", "Internet & SIM", "Repairs & maintenance", "Cleaning & consumables", "Security", "Transport & travel", "Other"];
     c.openAlert = +c.general["Fault open alert (hrs)"] || 24;
     // "Other" stays last in the fault list; a renovation row added later is still offered
@@ -2459,6 +2460,7 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
   function refreshDynamic() {
     var form = $("formRec"), kind = ED.kind, now = Date.now();
     var gv = function (k) { var e = form.elements[k]; return e ? String(e.value || "") : ""; };
+    if (kind === "stdocs") docLabels();
     (KINDS[kind].fields || []).forEach(function (f) { if (!f.when) return; var l = form.querySelector('[data-fk="' + f.k + '"]'); if (l) l.hidden = !f.when(gv); });
     if ((kind === "bills" || kind === "expenses") && form.elements.payStatus) {
       if (gv("payStatus") === "Paid") { if (!gv("paidDate")) form.elements.paidDate.value = today(); }
@@ -4774,6 +4776,13 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     G.rows.forEach(function (r) { rows.push([r.id, r.name, r.type, r.nr, r.ses, Math.round(r.kwh), Math.round(r.rev * 100) / 100, Math.round(r.tgt), r.succ, r.up, r.caps]); });
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Summary"); xlSave(wb, scGroupName(G));
   }
+  /* a contract uses its own wording for the same fields */
+  function docLabels() {
+    var f = $("formRec"), c = /contract/i.test(f.elements.docType.value), W = { docNo: ["Document no.", "Contract no."], issuedBy: ["Issued by", "Signed with (partner / owner)"], issued: ["Issue date", "Date signed"], expiry: ["Expiry date", "Contract end date"] };
+    Object.keys(W).forEach(function (k) { var e = f.querySelector('[data-fk="' + k + '"] > span'); if (e) e.textContent = W[k][c ? 1 : 0]; });
+    var h = f.querySelector('[data-fk="title"] .hint'); if (h) h.textContent = c ? "e.g. Partnership contract 2026 to 2031" : "e.g. EDC connection approval 630 kVA";
+    if (!ED.rec) $("recTitle").textContent = c ? "New contract agreement" : "New station document";
+  }
   function docExpiryChip(r) {
     if (!r.expiry) return '<span class="chip idle">No expiry</span>';
     var d = daysBetween(today(), r.expiry);
@@ -4872,8 +4881,8 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if (can("stdocs")) {
       var docs = (S.data.stdocs || []).filter(function (d) { return active(d) && d.station === s.id; }).sort(function (a, b) { return (a.docType + a.title).localeCompare(b.docType + b.title); });
       var exp = docs.filter(function (d) { return d.expiry && d.expiry < today(); }).length, soonD = docs.filter(function (d) { return d.expiry && d.expiry >= today() && daysBetween(today(), d.expiry) <= 60; }).length;
-      docsHtml = '<div class="panel" style="margin-top:14px"><div class="section-title" style="margin:0"><h3 style="margin:0"><i class="ti ti-file-certificate"></i> Approval documents</h3><div class="inrow noprint">' +
-        (canEdit("stdocs") ? '<button class="btn" type="button" id="scDocAdd">+ Submit document</button>' : "") + "</div></div>" +
+      docsHtml = '<div class="panel" style="margin-top:14px"><div class="section-title" style="margin:0"><h3 style="margin:0"><i class="ti ti-file-certificate"></i> Approval documents</h3><div class="inrow noprint" style="flex-wrap:wrap">' +
+        (canEdit("stdocs") ? '<button class="btn" type="button" id="scDocAdd">+ Submit document</button><button class="btn" type="button" id="scDocCon">+ Add contract agreement</button>' : "") + "</div></div>" +
         '<p class="small muted" style="margin:6px 0 10px">' + docs.length + " document" + (docs.length === 1 ? "" : "s") + (exp ? ' · <b style="color:var(--crit)">' + exp + " expired</b>" : "") + (soonD ? " · " + soonD + " expiring within 60 days" : "") + "</p>" +
         (docs.length ? '<div class="tbl-wrap"><table><thead><tr><th>Type</th><th>Title</th><th>Document no.</th><th>Issued by</th><th>Issued</th><th>Expiry</th><th class="noprint">File</th></tr></thead><tbody>' +
           docs.map(function (d) { return '<tr class="click" data-open="stdocs" data-id="' + esc(d.id) + '"><td>' + esc(d.docType) + "</td><td><b>" + esc(d.title) + "</b>" + (d.notes ? '<div class="small muted">' + esc(d.notes) + "</div>" : "") + "</td><td>" + esc(d.docNo || "—") + "</td><td>" + esc(d.issuedBy || "—") + "</td><td>" + (d.issued ? fDate(d.issued) : "—") + "</td><td>" + docExpiryChip(d) +
@@ -4902,6 +4911,9 @@ var SHEET_URL = "https://docs.google.com/spreadsheets/d/16mWoOaw9gNJRtPvqpL0mOc5
     if ($("scEdit")) $("scEdit").onclick = function () { openRecord("station", s.id); };
     var newDoc = function () { openRecord("stdocs", null); var f = $("formRec"); if (f.elements.station) f.elements.station.value = s.id; };
     if ($("scDocUp")) $("scDocUp").onclick = newDoc; if ($("scDocAdd")) $("scDocAdd").onclick = newDoc;
+    if ($("scDocCon")) $("scDocCon").onclick = function () {
+      newDoc(); var e = $("formRec").elements; e.docType.value = S.cfg.docTypes.filter(function (t) { return /contract/i.test(t); })[0]; e.title.value = "Contract agreement, " + s.short; if (custs.length === 1) e.issuedBy.value = custs[0].billName; refreshDynamic();
+    };
     body.querySelectorAll("[data-chg]").forEach(function (b) { b.onclick = function (ev) {
       ev.stopPropagation(); var m = staffById(b.getAttribute("data-chg"));
       openRecord("staffchg", null); var f = $("formRec"); f.elements.staff.value = m.id; f.elements.effective.value = today(); f.elements.type.value = "Salary revision"; refreshDynamic();
